@@ -190,8 +190,3 @@ The table maps common attacks to relevant controls. Choose controls for the inte
 | GPS spoofing | Use navigation consistency checks and evaluate [non-GPS navigation as a backup](https://ardupilot.org/dev/docs/security-landing-page.html#security-attack-surface). Do not assume return-to-home is safe when its position estimate is untrusted; test the vehicle's navigation failsafes. |
 
 There are multiple GitHub repos that help with drone attack [simulations](https://github.com/nicholasaleks/Damn-Vulnerable-Drone) and [actual exploits](https://github.com/dhondta/dronesploit). Be sure to check them out too for a deeper understanding of drone security.
-
-## References
-
-- [NIST SP 800-193: Platform Firmware Resiliency Guidelines](https://csrc.nist.gov/pubs/sp/800/193/final)
-- [MAVLink: Message Signing (Authentication)](https://mavlink.io/en/guide/message_signing.html)

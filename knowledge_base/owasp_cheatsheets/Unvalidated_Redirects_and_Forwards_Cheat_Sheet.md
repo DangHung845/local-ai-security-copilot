@@ -189,8 +189,3 @@ Safe use of redirects and forwards can be done in a number of ways:
 ### Validating URLs
 
 Use a maintained URL parser compatible with the redirect API and browser URL interpretation. Compare the parsed scheme, canonical host, and effective port against an explicit allowlist; constrain the path when only specific endpoints are permitted. Reject userinfo and ambiguous input, and redirect using the validated URL rather than transforming it afterward. Do not use raw prefix or suffix matching: [GitLab demonstrates how userinfo and misleading hostnames bypass such checks](https://docs.gitlab.com/development/secure_coding_guidelines/ruby/#feature-specific-mitigations). A server-side mapping from an approved destination ID remains preferable to accepting arbitrary URLs.
-
-## References
-
-- [CWE Entry 601 on Open Redirects](https://cwe.mitre.org/data/definitions/601.html)
-- [Microsoft: Prevent Open Redirect Attacks in ASP.NET Core](https://learn.microsoft.com/en-us/aspnet/core/security/preventing-open-redirects?view=aspnetcore-10.0)

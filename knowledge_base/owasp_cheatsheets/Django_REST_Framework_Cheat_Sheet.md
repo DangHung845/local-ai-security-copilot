@@ -156,9 +156,3 @@ Bandit – [Bandit](https://bandit.readthedocs.io/en/latest/) is a tool designed
 Semgrep – [Semgrep](https://semgrep.dev/) is a fast, open-source, static analysis engine for finding bugs, detecting vulnerabilities in third-party dependencies, and enforcing code standards. Developed by “Return To Corporation” (usually referred to as r2c) and open-source contributors. It works based on rules, which can focus on security, language best practices, or something else. Creating a rule is easy and semgrep is very powerful. For Django there are 29 rules.
 
 PyCharm Security – [Pycharm-security](https://pycharm-security.readthedocs.io/en/latest/index.html) is a plugin for PyCharm, or JetBrains IDEs with the Python plugin. The plugin looks at Python code for common security vulnerabilities and suggests fixes. It can also be executed from a Docker container. It has about 40 checks and some are Django specific.
-
-## References
-
-- [Security in Django](https://docs.djangoproject.com/en/stable/topics/security/)
-- [Django REST framework permissions](https://www.django-rest-framework.org/api-guide/permissions/)
-- [Django REST framework settings](https://www.django-rest-framework.org/api-guide/settings/)

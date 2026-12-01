@@ -404,9 +404,3 @@ Who is responsible for harm?
 - An attacker prevent writes in order to cover their tracks.
 - An attacker prevent damages the log in order to cover their tracks.
 - An attacker causes the wrong identity to be logged in order to conceal the responsible party.
-
-## References
-
-- [NIST SP 800-92: Guide to Computer Security Log Management](https://csrc.nist.gov/pubs/sp/800/92/final)
-- [RFC 5424: The Syslog Protocol](https://datatracker.ietf.org/doc/html/rfc5424.html)
-- [W3C: Extended Log File Format (Working Draft)](https://www.w3.org/TR/WD-logfile.html)

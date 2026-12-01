@@ -15,3 +15,5 @@ class PolicyResult:
     reason: str
     matched_rules: tuple[str, ...] = field(default_factory=tuple)
     hitl_required: bool = False
+    intent: str | None = None
+    intent_confidence: float | None = None

@@ -57,9 +57,3 @@ All modes depend on the policy and data they use. A local PDP with stale revocat
 Configure PDP errors and timeouts to deny protected operations. [Envoy's failure-mode setting](https://www.envoyproxy.io/docs/envoy/v1.39.0/api-v3/extensions/filters/http/ext_authz/v3/ext_authz.proto) makes this choice explicit: allowing requests when authorization fails bypasses the control. A previously loaded policy may continue to be evaluated only within the freshness requirements described in [Policy and Data Distribution](Authorization_Policy_And_Data_Distribution_Cheat_Sheet.md#freshness-and-outages).
 
 Prefer service-level enforcement with shared, separately reviewed policies as the system grows. Add gateway checks for early rejection and traffic control; verify that protected operations remain covered when a gateway, policy source, or PDP is unavailable.
-
-## References
-
-- [OpenID AuthZEN Authorization API 1.0](https://openid.net/specs/authorization-api-1_0.html)
-- [OPA integration documentation](https://www.openpolicyagent.org/docs/integration)
-- [Envoy external authorization security considerations](https://www.envoyproxy.io/docs/envoy/v1.36.9/configuration/http/http_filters/ext_authz_filter#security-considerations)

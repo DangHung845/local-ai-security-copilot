@@ -129,9 +129,3 @@ Framework controls need direct negative-path tests. The [Next.js production chec
 - Keep Next.js on a supported patched release. [CVE-2024-46982](https://github.com/vercel/next.js/security/advisories/GHSA-gp8f-8m3g-qvj9) is an example where an affected Pages Router response could be cached when the application intended otherwise.
 
 Security tests should fail when a new application entry point or cache is added without an explicit classification. A fixed hand-maintained list can miss the new file for the same reason the control was omitted, so derive the inventory from the route and source tree where practical.
-
-## References
-
-- [Next.js Authentication Guide](https://nextjs.org/docs/app/guides/authentication)
-- [Next.js Data Security Guide](https://nextjs.org/docs/app/guides/data-security)
-- [Next.js Proxy Reference](https://nextjs.org/docs/app/api-reference/file-conventions/proxy)

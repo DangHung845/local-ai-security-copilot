@@ -123,8 +123,3 @@ Rate limiting is the process of controlling traffic rate from and to a server or
 - Consider a DDoS filtering service for larger attacks. [Assess the provider's mitigation capacity and coverage](https://www.cisa.gov/sites/default/files/2023-09/TLP%20CLEAR%20-DDOS%20Mitigations%20Guidance_508c.pdf) against your availability requirements; do not assume a fixed attack-size ceiling.
 - **Filter services** support different mechanics to filter out malicious or non compliant traffic
 - **Comply with relevant data protection/privacy laws** - a lot of providers route traffic through USA/UK
-
-## References
-
-- [CERT-EU: DDoS Overview and Incident Response Guide](https://cert.europa.eu/static/WhitePapers/CERT-EU-SWP_14_09_DDoS_final.pdf)
-- [Juniper: Network DoS Attacks](https://www.juniper.net/documentation/us/en/software/junos/denial-of-service/topics/topic-map/security-network-dos-attack.html)

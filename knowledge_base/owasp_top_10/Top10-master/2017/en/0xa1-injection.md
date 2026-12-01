@@ -39,24 +39,3 @@ In both cases, the attacker modifies the ‘id’ parameter value in their brows
 `http://example.com/app/accountView?id=' UNION SELECT SLEEP(10);--`
 
 This changes the meaning of both queries to return all the records from the accounts table. More dangerous attacks could modify or delete data, or even invoke stored procedures.
-
-## References
-
-### OWASP
-
-* [OWASP Proactive Controls: Parameterize Queries](https://wiki.owasp.org/index.php/OWASP_Proactive_Controls#2:_Parameterize_Queries)
-* [OWASP ASVS: V5 Input Validation and Encoding](https://wiki.owasp.org/index.php/ASVS_V5_Input_validation_and_output_encoding)
-* [OWASP Testing Guide: SQL Injection](https://wiki.owasp.org/index.php/Testing_for_SQL_Injection_(OTG-INPVAL-005)), [Command Injection](https://wiki.owasp.org/index.php/Testing_for_Command_Injection_(OTG-INPVAL-013)), [ORM injection](https://wiki.owasp.org/index.php/Testing_for_ORM_Injection_(OTG-INPVAL-007))
-* [OWASP Cheat Sheet: Injection Prevention](https://wiki.owasp.org/index.php/Injection_Prevention_Cheat_Sheet)
-* [OWASP Cheat Sheet: SQL Injection Prevention](https://wiki.owasp.org/index.php/SQL_Injection_Prevention_Cheat_Sheet)
-* [OWASP Cheat Sheet: Injection Prevention in Java](https://wiki.owasp.org/index.php/Injection_Prevention_Cheat_Sheet_in_Java)
-* [OWASP Cheat Sheet: Query Parameterization](https://wiki.owasp.org/index.php/Query_Parameterization_Cheat_Sheet)
-* [OWASP Automated Threats to Web Applications – OAT-014](https://wiki.owasp.org/index.php/OWASP_Automated_Threats_to_Web_Applications)
-
-### External
-
-* [CWE-77: Command Injection](https://cwe.mitre.org/data/definitions/77.html)
-* [CWE-89: SQL Injection](https://cwe.mitre.org/data/definitions/89.html)
-* [CWE-564: Hibernate Injection](https://cwe.mitre.org/data/definitions/564.html)
-* [CWE-917: Expression Language Injection](https://cwe.mitre.org/data/definitions/917.html)
-* [PortSwigger: Server-side template injection](https://portswigger.net/kb/issues/00101080_serversidetemplateinjection)

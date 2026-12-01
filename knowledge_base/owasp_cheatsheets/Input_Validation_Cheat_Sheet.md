@@ -88,9 +88,3 @@ For host handling in cache keys, see the [Web Cache Security Cheat Sheet](Web_Ca
 - **Assuming regex or Unicode normalization makes data safe:** Check whole-value matching and resource limits; keep normalization consistent with the field's meaning.
 - **Trusting upload metadata:** Use the file upload controls above; checking a filename is not checking the file's contents.
 - **Logging rejected input verbatim:** Record the failure and relevant metadata without secrets or full request bodies. Escape any retained untrusted values for the log format to prevent log injection; see [Logging: Event collection](Logging_Cheat_Sheet.md#event-collection) and [Data to exclude](Logging_Cheat_Sheet.md#data-to-exclude).
-
-## References
-
-- [OWASP Top 10 Proactive Controls 2024: C3 — Validate all Input & Handle Exceptions](https://top10proactive.owasp.org/archive/2024/the-top-10/c3-validate-input-and-handle-exceptions/)
-- [CWE-20: Improper Input Validation](https://cwe.mitre.org/data/definitions/20.html)
-- [Unicode Standard Annex #15: Unicode Normalization Forms](https://www.unicode.org/reports/tr15/)

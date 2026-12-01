@@ -430,8 +430,3 @@ Review architecture patterns for consistent security enforcement and proper API 
 ### Memory Safety
 
 Review buffer management, integer overflow protection, and resource limits.
-
-## References
-
-- [OWASP Code Review Guide, Version 2](https://raw.githubusercontent.com/OWASP/www-project-code-review-guide/master/assets/OWASP_Code_Review_Guide_v2.pdf)
-- [NIST SP 800-218: Secure Software Development Framework (SSDF) Version 1.1](https://nvlpubs.nist.gov/nistpubs/SpecialPublications/NIST.SP.800-218.pdf)

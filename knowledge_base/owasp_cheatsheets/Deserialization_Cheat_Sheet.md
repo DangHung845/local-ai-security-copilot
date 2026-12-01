@@ -346,9 +346,3 @@ If the application knows before deserialization which messages will need to be p
     - [Burp-ysoserial](https://github.com/summitt/burp-ysoserial)
     - [SuperSerial](https://github.com/DirectDefense/SuperSerial)
     - [SuperSerial-Active](https://github.com/DirectDefense/SuperSerial-Active)
-
-## References
-
-- [Oracle Java 17: Serialization Filtering](https://docs.oracle.com/en/java/javase/17/core/serialization-filtering1.html)
-- [Microsoft: Deserialization Risks in Use of BinaryFormatter and Related Types](https://learn.microsoft.com/en-us/dotnet/standard/serialization/binaryformatter-security-guide)
-- [Python: pickle Security Warning](https://docs.python.org/3/library/pickle.html)

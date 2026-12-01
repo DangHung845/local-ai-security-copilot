@@ -52,9 +52,3 @@ An output is useful only if the PEP enforces its full meaning. [AuthZEN's respon
 Verify integrations with permitted and denied resources, tenant boundaries, each explicit filter result kind, incomplete batches or lists, and PDP failure. Compare a filter's selected resources with individual decisions for representative policy cases. These checks validate the adapter and enforcement paths, not just successful communication with the PDP.
 
 Batching and filtering can reduce work, but do not trade away enforcement or freshness to meet a latency target. Prefer a documented query-filter integration for large queryable collections; use bounded per-item checks when that integration is unavailable or cannot preserve the policy's meaning.
-
-## References
-
-- [OpenID AuthZEN Authorization API 1.0](https://openid.net/specs/authorization-api-1_0.html)
-- [OpenFGA relationship queries and ListObjects limitations](https://openfga.dev/docs/interacting/relationship-queries#listobjects)
-- [Cerbos resource query plans](https://docs.cerbos.dev/cerbos/latest/api/#resources-query-plan)

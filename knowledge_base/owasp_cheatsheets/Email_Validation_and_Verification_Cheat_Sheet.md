@@ -144,9 +144,3 @@ Monitoring email-related flows helps detect abuse.
 - Avoid logging full email addresses; mask or pseudonymize them where logging is necessary (e.g., `j***@example.com`)
 - Never log verification, reset, or authentication tokens or full verification/reset URLs
 - Treat email addresses and related identifiers in logs as personal or sensitive data and restrict access accordingly
-
-## References
-
-- [RFC 5322: Internet Message Format](https://datatracker.ietf.org/doc/html/rfc5322)
-- [RFC 5321: Simple Mail Transfer Protocol](https://www.rfc-editor.org/info/rfc5321/)
-- [NIST SP 800-63B-4: Authentication and Authenticator Management](https://pages.nist.gov/800-63-4/sp800-63b.html)

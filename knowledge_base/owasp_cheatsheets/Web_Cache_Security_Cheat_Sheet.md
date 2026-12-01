@@ -139,9 +139,3 @@ Use these checks alongside the [HTTP caching requirements in RFC 9111](https://w
 - Treat `Vary: Cookie` as a substitute for an authorization design.
 - Include credentials or session identifiers in keys, logs, or purge URLs.
 - Assume that purging a poisoned entry fixes the underlying vulnerability.
-
-## References
-
-- [RFC 9111: HTTP Caching](https://www.rfc-editor.org/rfc/rfc9111.html)
-- [MDN: HTTP Caching](https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/Caching)
-- [Cloudflare: Avoid Web Cache Poisoning](https://developers.cloudflare.com/cache/cache-security/avoid-web-poisoning/)

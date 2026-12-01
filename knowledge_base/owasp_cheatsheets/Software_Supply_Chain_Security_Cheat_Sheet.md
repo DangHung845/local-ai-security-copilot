@@ -154,9 +154,3 @@ Once the build process has finished, one should not simply assume that the final
 #### Monitor Deployed Software for Vulnerabilities
 
 SSCS does not end with the deployment of the software; the deployed software must be monitored and maintained to reduce risk. New vulnerabilities, whether introduced due to an update or simply newly discovered (or made public), are a continual concern in software systems ([Google supply-chain threat categories](https://cloud.google.com/software-supply-chain-security/docs/attack-vectors)). When performing this monitoring, a holistic approach must be used; code dependencies, container images, web servers, and operating system components are just a sampling of items that must be considered. To support this monitoring, an accurate and up-to-date inventory of system components is critical. Additionally, insecure configuration changes must be monitored and acted upon.
-
-## References
-
-- [NIST SP 800-204D: Strategies for the Integration of Software Supply Chain Security in DevSecOps CI/CD Pipelines](https://nvlpubs.nist.gov/nistpubs/SpecialPublications/NIST.SP.800-204D.pdf)
-- [Securing the Software Supply Chain: Recommended Practices Guide for Developers](https://www.nsa.gov/Press-Room/Digital-Media-Center/Document-Gallery/igphoto/2003068942/)
-- [SLSA 1.0: Requirements](https://slsa.dev/spec/v1.0/requirements#provenance-generation)

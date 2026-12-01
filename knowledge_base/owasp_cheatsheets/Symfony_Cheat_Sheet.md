@@ -536,9 +536,3 @@ For more details refer to [Symfony Secrets Documentation](https://symfony.com/do
 - Use security checkers to scan your dependencies to identify known vulnerabilities.
 
 - Consider setting up monitoring tools and error reporting mechanisms to quickly identify and address issues in your production environment. Explore tools like [Blackfire.io](https://www.blackfire.io).
-
-## References
-
-- [Symfony CSRF Documentation](https://symfony.com/doc/current/security/csrf.html)
-- [Symfony Twig Documentation](https://symfony.com/doc/current/templates.html)
-- [Doctrine Security Documentation](https://www.doctrine-project.org/projects/doctrine-dbal/en/4.5/reference/security.html)

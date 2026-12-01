@@ -317,8 +317,3 @@ app.use('/graphql', graphqlHTTP({
 #### Don't Return Excessive Errors
 
 GraphQL APIs in production shouldn't return stack traces or be in debug mode. Doing this is implementation specific, but using middleware is one popular way to have better control over errors the server returns. To [omit stack traces](https://www.apollographql.com/docs/apollo-server/data/errors/) with Apollo Server, pass `includeStacktraceInErrorResponses: false` to its constructor. When this option is unspecified, `NODE_ENV=production` or `NODE_ENV=test` suppresses stack traces by default; error messages still require separate masking. However, if you would like to log the stack trace internally without returning it to the user see [here](https://www.apollographql.com/docs/apollo-server/data/errors/#masking-and-logging-errors) for how to mask and log errors so they are available to the developers but not callers of the API.
-
-## References
-
-- [GraphQL: Security](https://graphql.org/learn/security/)
-- [GraphQL: Authorization](https://graphql.org/learn/authorization/)

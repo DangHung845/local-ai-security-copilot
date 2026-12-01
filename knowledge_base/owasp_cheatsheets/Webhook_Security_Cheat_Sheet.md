@@ -186,9 +186,3 @@ Run these tests before going to production and after any change to webhook handl
 - SSRF (publisher side): register an `http://` URL, `https://169.254.169.254/`, `https://127.0.0.1/`, an internal hostname, and a public hostname that resolves to a private address; every one must be rejected at registration or blocked at delivery time. [WSTG-INPV-19](https://wstg.owasp.org/v4.2/4-Web_Application_Security_Testing/07-Input_Validation_Testing/19-Testing_for_Server-Side_Request_Forgery/) describes the test cases and the filter bypasses to try, such as alternative IP encodings.
 - Secret rotation: both secrets are accepted during planned overlap; a revoked or compromised secret is no longer accepted.
 - Use the publisher's own test tooling where it exists, such as [`stripe trigger`](https://docs.stripe.com/webhooks#trigger-test-events), to exercise the handler with genuine signed deliveries.
-
-## References
-
-- [Standard Webhooks Specification](https://github.com/standard-webhooks/standard-webhooks/blob/main/spec/standard-webhooks.md)
-- [Stripe: Receive Stripe Events in Your Webhook Endpoint](https://docs.stripe.com/webhooks)
-- [GitHub: Validating Webhook Deliveries](https://docs.github.com/en/webhooks/using-webhooks/validating-webhook-deliveries)

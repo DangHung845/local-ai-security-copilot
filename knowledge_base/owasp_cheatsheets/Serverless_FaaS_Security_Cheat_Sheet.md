@@ -229,9 +229,3 @@ For AWS Lambda, use [code signing configurations](https://docs.aws.amazon.com/la
 - Give `*` IAM permissions.
 - Leave sensitive data in `/tmp` or globals.
 - Trust event sources blindly.
-
-## References
-
-- [AWS Lambda: Best practices](https://docs.aws.amazon.com/lambda/latest/dg/best-practices.html)
-- [Azure Functions: Security concepts](https://learn.microsoft.com/en-us/azure/azure-functions/security-concepts)
-- [Google Cloud Run: Security](https://docs.cloud.google.com/run/docs/securing/security)

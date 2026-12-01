@@ -37,9 +37,3 @@ Before production use, test the permitted deployment and verify that unauthorize
 Enable cloud audit events for token exchange and role or service account use. Check which identity fields are recorded and correlate them with CI/CD run records; complete workflow attribution is not automatic. For example, [Google Cloud requires enabling relevant data access logs and choosing an unambiguous subject mapping](https://docs.cloud.google.com/iam/docs/best-practices-for-using-workload-identity-federation#enable-data-access-logs). Alert on unexpected identities and changes to federation trust or permissions.
 
 Prepare to stop new credential issuance and restrict already-issued credentials if a job is compromised. Removing a trust relationship alone is not a guarantee that existing sessions stop working. Follow the provider's incident procedure, such as [revoking AWS role session permissions](https://docs.aws.amazon.com/IAM/latest/UserGuide/id_roles_use_revoke-sessions.html), and account for policy propagation delays.
-
-## References
-
-- [GitHub: OpenID Connect reference](https://docs.github.com/en/actions/reference/security/oidc)
-- [Google Cloud: Workload Identity Federation with deployment pipelines](https://docs.cloud.google.com/iam/docs/workload-identity-federation-with-deployment-pipelines)
-- [AWS: Create a role for OpenID Connect federation](https://docs.aws.amazon.com/IAM/latest/UserGuide/id_roles_create_for-idp_oidc.html)

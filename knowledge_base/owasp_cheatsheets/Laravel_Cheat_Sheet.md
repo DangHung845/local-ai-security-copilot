@@ -509,10 +509,3 @@ You should consider adding the following security headers to your web server or 
 - Content-Security-Policy
 
 For more information, refer the [OWASP secure headers project](https://owasp.org/www-project-secure-headers/).
-
-## References
-
-- [Laravel Documentation on Authentication](https://laravel.com/docs/authentication)
-- [Laravel Documentation on Authorization](https://laravel.com/docs/authorization)
-- [Laravel Documentation on CSRF](https://laravel.com/docs/csrf)
-- [Laravel Documentation on Validation](https://laravel.com/docs/validation)

@@ -445,9 +445,3 @@ grpcurl -plaintext -H "authorization: Bearer invalid_token" \
 - Leverage ASP.NET Core's built-in security features
 - Use the `[Authorize]` attribute on service methods
 - Configure HTTPS properly in production environments
-
-## References
-
-- [gRPC Authentication Documentation](https://grpc.io/docs/guides/auth/)
-- [gRPC: Deadlines](https://grpc.io/docs/guides/deadlines/)
-- [gRPC: Reflection](https://grpc.io/docs/guides/reflection/)

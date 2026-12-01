@@ -364,9 +364,3 @@ This should be replaced by `addEventListener` calls:
 ```javascript
 document.getElementById("button1").addEventListener('click', doSomething);
 ```
-
-## References
-
-- [W3C Content Security Policy Level 3](https://www.w3.org/TR/CSP3/)
-- [MDN Content-Security-Policy header](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Content-Security-Policy)
-- [Strict CSP deployment guidance](https://web.dev/articles/strict-csp)

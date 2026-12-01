@@ -257,8 +257,3 @@ See the [Logging Cheat Sheet](Logging_Cheat_Sheet.md) for more details.
 #### Keep Dependencies Updated
 
 Regularly update WebSocket libraries and monitor security advisories. Past versions of popular libraries (`ws`, Spring STOMP, Python `websockets`) have had critical security vulnerabilities including DoS and RCE issues.
-
-## References
-
-- [RFC 6455: The WebSocket Protocol](https://datatracker.ietf.org/doc/html/rfc6455)
-- [CWE-1385: Missing Origin Validation in WebSockets](https://cwe.mitre.org/data/definitions/1385.html)

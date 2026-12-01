@@ -301,9 +301,3 @@ The most complete and preventive controls for any site containing non-trivial ma
 3. Virtual frame Containment.
 
 The MarSecOps requirements to implement technical controls at the speed of change that marketing wants or without a significant number of dedicated resources, can make data layer and Subresource Integrity controls impractical.
-
-## References
-
-- [W3C: Subresource Integrity](https://www.w3.org/TR/sri/)
-- [W3C: Content Security Policy Level 3](https://www.w3.org/TR/CSP3/)
-- [MDN: Window.postMessage()](https://developer.mozilla.org/en-US/docs/Web/API/Window/postMessage)

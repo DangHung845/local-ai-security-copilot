@@ -391,10 +391,3 @@ Building on the principles in [Rule \#9](#rule-9-integrate-container-scanning-to
 1. Daemonless Architecture: Unlike Docker, which requires a central daemon (dockerd) to create, run, and manage containers, Podman directly employs the fork-exec model. When a user requests to start a container, Podman forks from the current process, then the child process execs into the container's runtime.
 2. Rootless Containers: The fork-exec model facilitates Podman's ability to run containers without requiring root privileges. When a non-root user initiates a container start, Podman forks and execs under the user's permissions.
 3. SELinux Integration: Podman is built to work with SELinux, which provides an additional layer of security by enforcing mandatory access controls on containers and their interactions with the host system.
-
-## References
-
-- [Docker Engine Security](https://docs.docker.com/engine/security/)
-- [Docker Build Attestations](https://docs.docker.com/build/metadata/attestations/)
-- [Docker Build Secrets](https://docs.docker.com/build/building/secrets/)
-- [NIST SP 800-190: Application Container Security Guide](https://nvlpubs.nist.gov/nistpubs/SpecialPublications/NIST.SP.800-190.pdf)

@@ -476,8 +476,3 @@ And finally, the command that builds the Node.js Docker image:
 **Note:** [BuildKit](https://docs.docker.com/build/buildkit/) is the default builder in Docker Desktop and in Docker Engine [23.0](https://docs.docker.com/engine/release-notes/23.0/) and later. On older Docker Engine versions, enable it explicitly:
 
     DOCKER_BUILDKIT=1 docker build . -t nodejs-tutorial --secret id=npmrc,src=.npmrc
-
-## References
-
-- [Node.js Docker: Best Practices](https://github.com/nodejs/docker-node/blob/main/docs/BestPractices.md)
-- [Docker: Build secrets](https://docs.docker.com/build/building/secrets/)

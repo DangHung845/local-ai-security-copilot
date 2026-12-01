@@ -67,8 +67,3 @@ High-level recommendations to logging subsystem architecture with its rationales
 10. The logging agent shall append log messages with context data, e.g., platform context (hostname, container name), runtime context (class name, filename).
 
 For a comprehensive overview of events that should be logged and possible data format, please see the [OWASP Logging Cheat Sheet](Logging_Cheat_Sheet.md#which-events-to-log) and [Application Logging Vocabulary Cheat Sheet](Logging_Vocabulary_Cheat_Sheet.md)
-
-## References
-
-- [NIST SP 800-204: Security Strategies for Microservices-Based Application Systems](https://nvlpubs.nist.gov/nistpubs/SpecialPublications/NIST.SP.800-204.pdf)
-- [NIST SP 800-204A: Building Secure Microservices-Based Applications Using Service-Mesh Architecture](https://nvlpubs.nist.gov/nistpubs/SpecialPublications/NIST.SP.800-204A.pdf)

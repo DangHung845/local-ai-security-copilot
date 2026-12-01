@@ -76,7 +76,3 @@ The preferred option is to use a safe API which avoids the use of the interprete
 ### Rule \#3 (Contextually escape user data)
 
 If a parameterized API is not available, you should carefully escape special characters using the specific escape syntax for that interpreter.
-
-## References
-
-- [Oracle JDBC: Using Prepared Statements](https://docs.oracle.com/javase/tutorial/jdbc/basics/prepared.html)

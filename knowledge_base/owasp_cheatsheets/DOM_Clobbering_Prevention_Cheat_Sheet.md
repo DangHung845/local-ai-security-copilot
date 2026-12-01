@@ -182,9 +182,3 @@ Using unique variable names may help prevent naming collisions that could lead t
 ### \#13: Use Object-oriented Programming Techniques like Encapsulation
 
 Encapsulating variables and functions within objects or classes can help prevent them from being overwritten. By making them private, they cannot be accessed from outside the object, making them less prone to DOM Clobbering.
-
-## References
-
-- [WHATWG HTML: Named Access on the Window Object](https://html.spec.whatwg.org/multipage/nav-history-apis.html#named-access-on-the-window-object)
-- [DOMPurify Documentation](https://github.com/cure53/DOMPurify)
-- [WHATWG Web IDL: Legacy Platform Object Abstract Operations](https://webidl.spec.whatwg.org/#legacy-platform-object-abstract-ops)

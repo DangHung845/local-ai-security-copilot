@@ -211,8 +211,3 @@ If a subdomain takeover is discovered:
 5. **Investigate the root cause.** Identify the process gap that allowed the dangling record to persist and update decommissioning procedures to prevent recurrence.
 6. **Scan all DNS zones** owned by the organization for other dangling records. The same process gap likely affects other subdomains.
 7. **Document the incident** with a timeline, impact assessment, and corrective actions for internal review and to improve organizational response to future occurrences.
-
-## References
-
-- [OWASP WSTG 4.1: Test for Subdomain Takeover](https://owasp.github.io/www-project-web-security-testing-guide/v41/4-Web_Application_Security_Testing/02-Configuration_and_Deployment_Management_Testing/10-Test_for_Subdomain_Takeover)
-- [Microsoft: Prevent Dangling DNS Entries and Avoid Subdomain Takeover](https://learn.microsoft.com/en-us/azure/security/fundamentals/subdomain-takeover)

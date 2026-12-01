@@ -219,8 +219,3 @@ In order to accurately test out the newly created virtual patches, it may be nec
 - **Update Data in Ticket System** - Although you may need to expedite the implementation of virtual patches, you should still track them in your normal Patch Management processes. This means that you should create proper change request tickets, etc… so that their existence and functionality is documented. Updating the ticket system also helps to identify "time-to-fix" metrics for different vulnerability types. Make sure to properly log the virtual patch rule ID values.
 - **Periodic Re-assessments** - You should also have periodic re-assessments to verify if/when you can remove previous virtual patches if the web application code has been updated with the real source code fix. I have found that many people opt to keep virtual patches in place due to better identification/logging vs. application or db capabilities.
 - **Running Virtual Patch Alert Reports** - Run reports to identify if/when any of your virtual patches have triggered. This will show value for virtual patching in relation to windows of exposure for source code time-to-fix.
-
-## References
-
-- [OWASP Virtual Patching Best Practices](https://community.owasp.org/Virtual_Patching_Best_Practices)
-- [OWASP CRS: Making Rules](https://coreruleset.org/docs/3-about-rules/creating/)

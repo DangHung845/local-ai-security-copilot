@@ -118,9 +118,3 @@ Weak Runtime Isolation - Shared training or inference infrastructure allows cros
 - Define escalation procedures for model abuse or drift.
 - Implement rollback mechanisms for model deployments.
 - Map threats to OWASP ASVS or Proactive Controls for AI/ML.
-
-## References
-
-- [NIST SP 800-218A: Secure Software Development Practices for Generative AI and Dual-Use Foundation Models](https://csrc.nist.gov/pubs/sp/800/218/a/final)
-- [NIST AI 100-2 E2025: Adversarial Machine Learning](https://csrc.nist.gov/pubs/ai/100/2/e2025/final)
-- [OWASP AI Security Verification Standard](https://github.com/OWASP/AISVS)

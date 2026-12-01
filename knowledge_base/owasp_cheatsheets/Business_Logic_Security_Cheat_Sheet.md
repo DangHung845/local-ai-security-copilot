@@ -343,9 +343,3 @@ Before shipping any feature that handles money, permissions, or state, walkthrou
 - Is every entry point for a sensitive operation subject to the same business rules?
 - Does logging capture enough context to reconstruct abuse after the fact, and do alerts fire on anomalous rates?
 - Have you considered the dishonest-user perspective, not just the attacker-with-exploit perspective?
-
-## References
-
-- [CWE-840: Business Logic Errors](https://cwe.mitre.org/data/definitions/840.html)
-- [CWE-841: Improper Enforcement of Behavioral Workflow](https://cwe.mitre.org/data/definitions/841.html)
-- [CWE-367: Time-of-check Time-of-use Race Condition](https://cwe.mitre.org/data/definitions/367.html)
