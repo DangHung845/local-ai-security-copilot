@@ -50,11 +50,12 @@ def _audit() -> AuditLogger:
 @router.post("/chat", response_model=ChatResponse)
 async def chat(request: ChatRequest):
     audit = _audit()
-    policy = policy_engine.evaluate(request.prompt)
+    policy = await policy_engine.evaluate_with_intent(request.prompt)
     audit.log(
         "policy_decision", request.prompt,
         decision=policy.decision.value, category=policy.category,
         rules=list(policy.matched_rules), hitl_required=policy.hitl_required,
+        intent=policy.intent, intent_confidence=policy.intent_confidence,
     )
 
     if policy.decision is Decision.DENY:

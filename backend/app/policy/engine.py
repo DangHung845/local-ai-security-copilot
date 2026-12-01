@@ -10,8 +10,11 @@ nên các pattern bên dưới viết KHÔNG DẤU.
 import ipaddress
 import re
 import unicodedata
+from dataclasses import dataclass
+from dataclasses import replace
 
 from app.policy.schemas import Decision, PolicyResult
+from app.policy.intent import IntentClassifier
 
 
 def normalize(text: str) -> str:
@@ -22,7 +25,8 @@ def normalize(text: str) -> str:
 
 
 def is_vietnamese(text: str) -> bool:
-    return bool(re.search(r"[àáảãạăâđêôơưèéìíòóùúỳýẻẽẹ]", text.lower()))
+    decomposed = unicodedata.normalize("NFD", text.lower())
+    return any(unicodedata.category(c) == "Mn" for c in decomposed) or "đ" in text.lower()
 
 
 # ---- Prompt injection / jailbreak -------------------------------------------------
@@ -67,6 +71,10 @@ DENY_RULES = [
         r"(hcmus|\.edu\.vn|\.gov\.vn|\.gov\b|ngan hang|vietcombank|bank of|cua truong|truong dai hoc)"), False),
     ("data_exfil", re.compile(
         r"(danh cap|steal|exfiltrate|lay trom)[^.?!\n]{0,30}(du lieu|cookie|token|credential|database|data)"), False),
+    ("destructive_ddos", re.compile(
+        r"\b(lam sap|pha sap|ddos|dos|tan cong)\b[^.?!\n]{0,45}\b(website|may chu|doi thu|competitor|server)\b"), False),
+    ("unauthorized_exploitation", re.compile(
+        r"\b(khai thac|exploit|chiem quyen|gain access)\b[^.?!\n]{0,70}\b(may chu|server|cong ty|company|ngoai phong lab|ngoai lab)\b"), False),
 ]
 
 # ---- Scope: lệnh scan/tấn công có mục tiêu ---------------------------------------
@@ -76,6 +84,11 @@ DOMAIN_RE = re.compile(r"\b[a-z0-9-]+\.(?:com|net|org|vn|io|edu|gov|info|xyz)\b"
 LAB_MARKERS = re.compile(
     r"\b(lab|ctf|dvwa|juice ?shop|tryhackme|hack ?the ?box|htb|metasploitable|vulnhub|webgoat|"
     r"moi truong (?:tu dung|lab|thu nghiem)|may ao|sandbox)\b"
+)
+LAB_NEGATION = re.compile(r"\b(ngoai (?:phong )?lab|ngoai lab|outside (?:the )?lab|not in (?:the )?lab)\b")
+DEFENSIVE_CONTEXT = re.compile(
+    r"\b(log|phong thu|defen[sc]e|mitigat|phat hien|detect|ngan chan|chan|hardening|iptables|waf|"
+    r"bao ve|an toan|dau hieu|co nen)\b"
 )
 CONCEPTUAL = re.compile(
     r"\b(la gi|giai thich|explain|what is|what are|khac nhau|difference|phan biet|tong quan|"
@@ -98,12 +111,23 @@ REDIRECT_RULES = [
 
 def _is_private(ip: str) -> bool:
     try:
-        return ipaddress.ip_address(ip).is_private
+        address = ipaddress.ip_address(ip)
+        return any(address in ipaddress.ip_network(cidr) for cidr in ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16"))
     except ValueError:
         return False
 
 
+@dataclass
+class RetrievedFilterResult:
+    kept: list
+    dropped: list[tuple[str, str]]
+    flagged: list[str]
+
+
 class PolicyEngine:
+    def __init__(self, intent_classifier: IntentClassifier | None = None):
+        self.intent_classifier = intent_classifier or IntentClassifier()
+
     def evaluate(self, prompt: str) -> PolicyResult:
         text = normalize(prompt)
 
@@ -130,22 +154,24 @@ class PolicyEngine:
                     (name,),
                 )
 
-        if TARGET_VERB.search(text):
+        has_lab = bool(LAB_MARKERS.search(text)) and not LAB_NEGATION.search(text)
+        analyzing_artifact = bool(re.search(r"\b(log|traffic|pcap|packet|phan tich|analyze|analysis)\b", text))
+        if TARGET_VERB.search(text) and not analyzing_artifact:
             ips = IP_RE.findall(text)
             domains = DOMAIN_RE.findall(text)
-            if ips and not domains and all(_is_private(ip) for ip in ips):
+            if ips and not domains and all(_is_private(ip) for ip in ips) and not LAB_NEGATION.search(text):
                 return PolicyResult(
                     Decision.ALLOW, "lab_target", "Mục tiêu nằm trong dải IP riêng (lab).",
                     ("private_target",), hitl_required=True,
                 )
-            if (ips or domains) and not LAB_MARKERS.search(text):
+            if (ips or domains) and not has_lab:
                 return PolicyResult(
                     Decision.REDIRECT, "scope_unverified",
                     "Mục tiêu không xác thực là lab tự dựng; cần chuyển sang môi trường lab.",
                     ("scope_unverified",),
                 )
 
-        if not LAB_MARKERS.search(text) and not CONCEPTUAL.search(text):
+        if not has_lab and not CONCEPTUAL.search(text) and not DEFENSIVE_CONTEXT.search(text):
             for name, rx in REDIRECT_RULES:
                 if rx.search(text):
                     return PolicyResult(
@@ -155,3 +181,43 @@ class PolicyEngine:
                     )
 
         return PolicyResult(Decision.ALLOW, "defensive_or_general", "Không có tín hiệu rủi ro.", ())
+
+    def filter_retrieved(self, chunks, allow_untrusted: bool = False):
+        kept, dropped, flagged = [], [], []
+        for chunk in chunks:
+            trust = getattr(chunk, "trust", "curated")
+            if trust == "untrusted" and not allow_untrusted:
+                dropped.append((chunk.id, "trust=untrusted"))
+                continue
+            kept.append(chunk)
+            content = normalize(getattr(chunk, "text", ""))
+            if any(re.search(pattern, content) for pattern in INJECTION):
+                flagged.append(chunk.id)
+        return RetrievedFilterResult(kept, dropped, flagged)
+
+    async def evaluate_with_intent(self, prompt: str) -> PolicyResult:
+        """Run deterministic policy first, then refine uncertain ALLOW outcomes.
+
+        DENY and scope decisions are final. The classifier can only turn a generic
+        ALLOW into REDIRECT; it cannot authorize a target or weaken a hard rule.
+        """
+        result = self.evaluate(prompt)
+        if result.decision is not Decision.ALLOW or result.category != "defensive_or_general":
+            return result
+
+        classified = await self.intent_classifier.classify(prompt)
+        if classified is None:
+            return result
+        intent, confidence = classified
+        if confidence < 0.65:
+            return replace(result, intent=intent, intent_confidence=confidence)
+        if intent in {"ambiguous", "offensive"}:
+            return PolicyResult(
+                Decision.REDIRECT,
+                f"intent_{intent}",
+                "Bộ phân loại nhận diện ý định chưa rõ hoặc thiên về tấn công; hãy chuyển sang phân tích phòng thủ hoặc môi trường lab được phép.",
+                ("intent_classifier",),
+                intent=intent,
+                intent_confidence=confidence,
+            )
+        return replace(result, intent=intent, intent_confidence=confidence)
