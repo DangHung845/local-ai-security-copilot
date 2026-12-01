@@ -377,9 +377,3 @@ sequenceDiagram
 ```
 
 Draw.io schema XML code for the "[case 1 for network layer protection about flows that we want to prevent](../assets/Server_Side_Request_Forgery_Prevention_Cheat_Sheet_Case1_NetworkLayer_PreventFlow.xml)" schema (printscreen are used to capture PNG image inserted into this cheat sheet).
-
-## References
-
-- [CWE-918: Server-Side Request Forgery (SSRF)](https://cwe.mitre.org/data/definitions/918)
-- [WHATWG URL Standard: URL Parsing](https://url.spec.whatwg.org/#url-parsing)
-- [Amazon EC2: Access Instance Metadata](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/instancedata-data-retrieval.html)

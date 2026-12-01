@@ -264,8 +264,3 @@ In addition, it is good security practice to follow these recommendations:
 - **Hardcode the command**: never allow the user to choose which executable to run.  
 - **Hardcode options**: required flags (e.g., `--directory-prefix`) should be in the code, not in user input.  
 - **Validate and restrict input as much as possible**: apply strict validation rules, whitelists, and format checks to minimize the attack surface.
-
-## References
-
-- [SEI CERT C: Do not call system()](https://cmu-sei.github.io/secure-coding-standards/sei-cert-c-coding-standard/rules/environment-env/env33-c/)
-- [CWE-77: Command Injection](https://cwe.mitre.org/data/definitions/77.html)

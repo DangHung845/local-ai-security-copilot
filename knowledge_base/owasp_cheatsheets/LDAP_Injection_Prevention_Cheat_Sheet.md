@@ -170,8 +170,3 @@ Verify that each untrusted input fed into LDAP queries is [escaped correctly](LD
 ### Automated Exploitation
 
 Tools like OWASP [ZAP](https://www.zaproxy.org/) have modules to detect LDAP injections.
-
-## References
-
-- [RFC 4515: LDAP String Representation of Search Filters](https://datatracker.ietf.org/doc/html/rfc4515)
-- [RFC 4514: LDAP String Representation of Distinguished Names](https://datatracker.ietf.org/doc/html/rfc4514)

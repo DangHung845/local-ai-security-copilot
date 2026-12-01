@@ -458,8 +458,3 @@ There are emerging tools that can be used to track security issues in dependency
 Another area of tooling is the security testing tool [Gauntlt](http://gauntlt.org) which is built on cucumber and uses gherkin syntax to define attack files.
 
 Launched in May 2013 and very similar to brakeman scanner, the [dawnscanner](https://github.com/thesp0nge/dawnscanner) rubygem is a static analyzer for security issues that work with Rails, Sinatra and Padrino web applications. Version 1.6.6 has more than 235 ruby specific CVE security checks.
-
-## References
-
-- [Securing Rails Applications](https://guides.rubyonrails.org/security.html)
-- [Rails security policy](https://rubyonrails.org/security)

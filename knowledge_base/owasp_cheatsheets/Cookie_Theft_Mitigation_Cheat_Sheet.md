@@ -125,8 +125,3 @@ Device Bound Session Credentials (DBSC) uses a device-bound signing key to prove
 An attacker can replay a stolen cookie during its remaining lifetime. Protecting the key limits the attacker's ability to refresh the session from another device; it does not make a stolen cookie immediately unusable.
 
 DBSC also does not prevent abuse while an attacker retains access to the compromised browser or device. Such an attacker may obtain fresh cookies or use the protected key through the compromised environment. Account for these [documented threat-model limits](https://github.com/w3c/webappsec-dbsc/blob/main/README.md#non-goals) when choosing session lifetimes and incident-response controls.
-
-## References
-
-- [NIST SP 800-63B-4: Authentication and Authenticator Management](https://pages.nist.gov/800-63-4/sp800-63b.html)
-- [Device Bound Session Credentials explainer](https://github.com/w3c/webappsec-dbsc/blob/main/README.md)

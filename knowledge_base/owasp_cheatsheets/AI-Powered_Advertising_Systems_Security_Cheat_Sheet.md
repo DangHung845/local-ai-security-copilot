@@ -115,10 +115,3 @@ Model artifacts, feature stores, RAG indexes, and generative endpoints are reach
 | Legacy or unsafe creative format (VPAID JavaScript) | Ingest test: VPAID tag rejected; homoglyph fuzz suite | VPAID-rejection dashboard; SIMID adoption metric |
 | Missing [Art. 50(2)](https://eur-lex.europa.eu/eli/reg/2024/1689/oj#art_50) provider marking at generation | Regression: every generator emit produces a signed manifest | Per-asset generator-egress manifest-signed metric |
 | Deep-fake composition from legitimate advertiser assets (Art. 3(60)) | Red-team a recombining brief without authorization | Brief-rejected-no-likeness-auth counter |
-
-## References
-
-- [NIST AI 100-2e2025: Adversarial Machine Learning — A Taxonomy and Terminology of Attacks and Mitigations](https://nvlpubs.nist.gov/nistpubs/ai/NIST.AI.100-2e2025.pdf)
-- [RFC 9421: HTTP Message Signatures](https://www.rfc-editor.org/info/rfc9421/)
-- [C2PA 2.4 Technical Specification: Hard Bindings](https://spec.c2pa.org/specifications/specifications/2.4/specs/C2PA_Specification.html#_hard_bindings)
-- [Shokri et al.: Membership Inference Attacks Against Machine Learning Models](https://arxiv.org/abs/1610.05820)

@@ -607,21 +607,3 @@ Additional considerations for logging of secrets usage should include:
     - Do we have adequate alerts in place to ensure this?
 
 Consider using a standardized logging format and vocabulary such as the [Logging Vocabulary Cheat Sheet](Logging_Vocabulary_Cheat_Sheet.md) to ensure that all necessary information is logged.
-
-## 10 Related Cheat Sheets & further reading
-
-- [CI/CD Security Cheat Sheet](CI_CD_Security_Cheat_Sheet.md)
-- [Key Management Cheat Sheet](Key_Management_Cheat_Sheet.md)
-- [Logging Cheat Sheet](Logging_Cheat_Sheet.md)
-- [Password Storage Cheat Sheet](Password_Storage_Cheat_Sheet.md)
-- [Cryptographic Storage Cheat Sheet](Cryptographic_Storage_Cheat_Sheet.md)
-- [OWASP WrongSecrets project](https://github.com/OWASP/wrongsecrets/)
-
-## References
-
-- [NIST SP 800-57 Part 1 Rev. 5: Recommendation for Key Management](https://csrc.nist.gov/pubs/sp/800/57/pt1/r5/final)
-- [AWS Secrets Manager: Best practices](https://docs.aws.amazon.com/secretsmanager/latest/userguide/best-practices.html)
-- [Azure Key Vault: Secure your secrets](https://learn.microsoft.com/en-us/azure/key-vault/secrets/secure-secrets)
-- [Google Cloud Secret Manager](https://cloud.google.com/secret-manager)
-- [CyberArk Conjur](https://www.conjur.org/)
-- [HashiCorp Vault](https://www.vaultproject.io/)

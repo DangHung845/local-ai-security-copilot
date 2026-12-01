@@ -209,9 +209,3 @@ When third parties host and define schemas, the contents are not under the contr
 When the resolved entity is not reflected in the response or in an error message, the attacker can still confirm the attack or retrieve content out of band through [parameter entities and a remote DTD](https://portswigger.net/web-security/xxe/blind). An external DTD reference in the `DOCTYPE` makes the parser fetch a URL even without any entity declaration (see [Remote Schema Poisoning](#remote-schema-poisoning)).
 
 Disable DTD processing for untrusted XML; this blocks all of the attacks above. If a DTD is genuinely required, disable external entities and external DTD loading, and enforce entity expansion and entity size limits (for Java, see the processing limits in the [JAXP Security Guide](https://docs.oracle.com/en/java/javase/25/security/java-api-xml-processing-jaxp-security-guide.html)). Parser-specific settings are in the [XML External Entity Prevention Cheat Sheet](XML_External_Entity_Prevention_Cheat_Sheet.md).
-
-## References
-
-- [W3C: Extensible Markup Language (XML) 1.0](https://www.w3.org/TR/xml/)
-- [W3C: XML Schema Definition Language (XSD) 1.1, Part 2 — Datatypes](https://www.w3.org/TR/xmlschema11-2/)
-- [Oracle Java 25: JAXP Security Guide](https://docs.oracle.com/en/java/javase/25/security/java-api-xml-processing-jaxp-security-guide.html)

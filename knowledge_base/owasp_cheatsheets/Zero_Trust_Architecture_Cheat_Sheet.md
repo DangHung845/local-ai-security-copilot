@@ -461,8 +461,3 @@ Zero Trust decisions rely on **telemetry signals** collected continuously across
 4. **Feedback Loop** → Collected signals are used to refine policies.
 
 Use this feedback loop to improve the selected controls without treating a particular tool or deployment pipeline as proof of Zero Trust.
-
-## References
-
-- [NIST SP 800-207: Zero Trust Architecture](https://nvlpubs.nist.gov/nistpubs/SpecialPublications/NIST.SP.800-207.pdf)
-- [CISA: Zero Trust Maturity Model, Version 2.0](https://www.cisa.gov/sites/default/files/2023-04/zero_trust_maturity_model_v2_508.pdf)

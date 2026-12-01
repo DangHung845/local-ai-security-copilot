@@ -305,8 +305,3 @@ You can disable the cache mechanism if you accept the degraded performance relat
 - Think about whether you really want to allow your application to be embedded in frames. If not, consider using the mechanisms described in the [framing protection](#framing-protection) section.
 - To strengthen the isolation of your application between other origins, use [Cross Origin Resource Policy](#cross-origin-resource-policy-corp) and [Cross Origin Opener Policy](#cross-origin-opener-policy-coop) headers with appropriate values.
 - Use the headers available within Fetch Metadata to build your own resource isolation policy.
-
-## References
-
-- [MDN: Cross-Site Leaks](https://developer.mozilla.org/en-US/docs/Web/Security/Attacks/XS-Leaks)
-- [W3C: Fetch Metadata Request Headers](https://www.w3.org/TR/fetch-metadata/)

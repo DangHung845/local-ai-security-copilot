@@ -106,18 +106,6 @@ Often self-responsibility of developers is underappreciated. Foster a culture of
 **Scenario #3:** A retail chain’s e-commerce website does not have protection against bots run by scalpers buying high-end video cards to resell on auction websites. This creates terrible publicity for the video card makers and retail chain owners, and enduring bad blood with enthusiasts who cannot obtain these cards at any price. Careful anti-bot design and domain logic rules, such as purchases made within a few seconds of availability, might identify inauthentic purchases and reject such transactions.
 
 
-## References.
-
-
-
-* [OWASP Cheat Sheet: Secure Design Principles](https://cheatsheetseries.owasp.org/cheatsheets/Secure_Product_Design_Cheat_Sheet.html)
-* [OWASP SAMM: Design | Secure Architecture](https://owaspsamm.org/model/design/secure-architecture/)
-* [OWASP SAMM: Design | Threat Assessment](https://owaspsamm.org/model/design/threat-assessment/)
-* [NIST – Guidelines on Minimum Standards for Developer Verification of Software](https://www.nist.gov/publications/guidelines-minimum-standards-developer-verification-software)
-* [The Threat Modeling Manifesto](https://threatmodelingmanifesto.org/)
-* [Awesome Threat Modeling](https://github.com/hysnsec/awesome-threat-modelling)
-
-
 ## List of Mapped CWEs
 
 * [CWE-73 External Control of File Name or Path](https://cwe.mitre.org/data/definitions/73.html)

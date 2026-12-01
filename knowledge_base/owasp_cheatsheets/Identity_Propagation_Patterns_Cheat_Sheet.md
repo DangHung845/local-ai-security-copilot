@@ -56,9 +56,3 @@ The [Transaction Tokens draft](https://datatracker.ietf.org/doc/html/draft-ietf-
 Send only the identity attributes a recipient needs. Use pseudonymous identifiers where appropriate and protect tokens in transit; [RFC 8693's privacy considerations](https://www.rfc-editor.org/rfc/rfc8693#section-6) describe these controls. Mapping an external identifier to an internal one does not by itself prevent correlation, and signing does not provide confidentiality. Keep internal assertions out of client responses and follow the [Logging Cheat Sheet](Logging_Cheat_Sheet.md#data-to-exclude) when recording identity events.
 
 Start with a token that each intended recipient can validate. Use exchange for recipient-specific delegation, or a trusted internal issuer to normalize external credentials. In every pattern, validate context at each receiving service and enforce least privilege there.
-
-## References
-
-- [RFC 9700: OAuth 2.0 Security Best Current Practice](https://www.rfc-editor.org/rfc/rfc9700.html)
-- [RFC 8725: JSON Web Token Best Current Practices](https://www.rfc-editor.org/rfc/rfc8725)
-- [RFC 8693: OAuth 2.0 Token Exchange](https://www.rfc-editor.org/rfc/rfc8693)

@@ -96,9 +96,3 @@ The value of an authorization regression suite is only realized if it prevents v
 - **Blocking PR Builds:** The authorization test suite must be a required check in the CI/CD pipeline (e.g., [GitHub Actions](https://docs.github.com/en/actions), GitLab CI). If an authorization test fails, the Pull Request cannot be merged.
 - **Dedicated Test Suites:** Tag or group authorization tests distinctly (e.g., `@pytest.mark.authz` or a dedicated `authz-tests` npm script). This allows developers to run them quickly and independently during local development.
 - **Monitoring in Lower Environments:** Configure CI environments to flag unusual volumes of [`401 Unauthorized`](https://www.rfc-editor.org/rfc/rfc9110#section-15.5.2) or [`403 Forbidden`](https://www.rfc-editor.org/rfc/rfc9110#section-15.5.4) responses during integration testing, which may indicate that a developer's functional changes are colliding with existing security controls.
-
-## References
-
-- [OWASP WSTG: Testing for Insecure Direct Object References](https://owasp.org/www-project-web-security-testing-guide/v42/4-Web_Application_Security_Testing/05-Authorization_Testing/04-Testing_for_Insecure_Direct_Object_References)
-- [OWASP SAMM: Security Testing](https://owaspsamm.org/model/verification/security-testing/)
-- [OpenAPI 3.1.0: Security Scheme Object](https://spec.openapis.org/oas/v3.1.0#security-scheme-object)

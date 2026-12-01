@@ -486,9 +486,3 @@ The official registry rule is [saxparserfactory-disallow-doctype-decl-missing](h
 
 Identifying XXE vulnerability in the `javax.xml.stream.XMLInputFactory` library.
 The official registry rule is [xmlinputfactory-possible-xxe](https://semgrep.dev/r/java.lang.security.xmlinputfactory-possible-xxe.xmlinputfactory-possible-xxe).
-
-## References
-
-- [Oracle Java 25: JAXP Security Guide](https://docs.oracle.com/en/java/javase/25/security/java-api-xml-processing-jaxp-security-guide.html)
-- [Python: XML Security](https://docs.python.org/3/library/xml.html)
-- [Morgan and Al Ibrahim: XML Schema, DTD, and Entity Attacks](https://dl.packetstormsecurity.net/papers/general/XMLDTDEntityAttacks.pdf)

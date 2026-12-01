@@ -61,9 +61,3 @@ Example of vulnerable code building a XPath query using dynamic input:
 // BAD
 XPathExpression xPathExpression = xpath.compile("//book[@id=" + bookId + "]");
 ```
-
-## References
-
-- [CWE-643: XPath Injection](https://cwe.mitre.org/data/definitions/643.html)
-- [lxml: XPath Variables](https://lxml.de/xpathxslt.html#the-xpath-method)
-- [W3C XPath 3.1: Variable References](https://www.w3.org/TR/xpath-31/#id-variables)

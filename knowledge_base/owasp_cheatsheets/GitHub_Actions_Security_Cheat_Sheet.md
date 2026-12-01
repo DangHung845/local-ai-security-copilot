@@ -217,8 +217,3 @@ Implement secret scanning in both pre-commit and pull request stages to prevent 
 
 Unless needed for git operations, `actions/checkout` should be used with `persist-credentials: false`.
 This prevents Git credentials from being persisted to the workflow's environment, reducing the risk of credential exposure if the workflow is compromised.
-
-## References
-
-- [GitHub Actions: Secure Use Reference](https://docs.github.com/en/actions/reference/security/secure-use)
-- [GitHub Actions: OpenID Connect](https://docs.github.com/en/actions/concepts/security/openid-connect)

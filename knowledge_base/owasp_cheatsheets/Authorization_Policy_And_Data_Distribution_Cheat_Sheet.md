@@ -73,9 +73,3 @@ Distinguish loss of the policy distribution service from loss of a usable author
 - Exercise revocation, delayed updates, invalid artifacts, unavailable sources, and recovery. Verify the effective decision at the PEP, not just delivery to the PDP.
 
 Prefer reviewed, versioned policies and an explicit freshness budget for each security-relevant input. Select the simplest delivery mechanism that meets those limits and stop granting affected access when it cannot.
-
-## References
-
-- [OPA external data integration](https://www.openpolicyagent.org/docs/external-data)
-- [OPA policy and data bundles](https://www.openpolicyagent.org/docs/management-bundles)
-- [OpenID AuthZEN security considerations](https://openid.net/specs/authorization-api-1_0.html#section-11)

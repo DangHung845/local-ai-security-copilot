@@ -241,8 +241,3 @@ Anti-bot defenses collect data. Treat them like any other data-processing activi
 - [ ] Mask PII and rotate raw signal storage on a short schedule.
 - [ ] Document anti-bot processing in your privacy notice.
 - [ ] Provide accessibility alternatives to any user-facing challenge.
-
-## References
-
-- [Pwned Passwords API](https://haveibeenpwned.com/API/v3#PwnedPasswords)
-- [OWASP Automated Threat Handbook](https://wiki.owasp.org/images/3/33/Automated-threat-handbook.pdf)

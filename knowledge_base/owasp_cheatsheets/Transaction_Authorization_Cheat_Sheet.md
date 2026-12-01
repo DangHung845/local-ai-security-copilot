@@ -164,9 +164,3 @@ Here are some other issues that should be considered while implementing transact
 - User awareness: For example in transaction authorization methods, when a user types in significant transaction data to an authorization component (e.g. an external dedicated device or a mobile application), users should be trained to rewrite transaction data from a trusted source and not from a computer screen.
 - **There are some anti-malware solutions that protect against such threats but these solutions [cannot be 100% effective](http://www.securing.pl/en/script-based-malware-detection-in-online-banking-security-overview/index.html) and should be used only as an additional layer of protection.**
 - Protecting your signing keys with a second factor such as passwords, biometrics, etc. or leveraging secure elements (TEE, TPM, Smart card).
-
-## References
-
-- [Drimer, Murdoch and Anderson: Optimised to Fail — Card Readers for Online Banking](https://www.cl.cam.ac.uk/~sjm217/papers/fc09optimised.pdf)
-- [Peotta et al.: A Formal Classification of Internet Banking Attacks and Vulnerabilities](https://airccse.org/journal/jcsit/0211ijcsit13.pdf)
-- [Blom et al.: Designed to Fail — A USB-Connected Reader for Online Banking](https://www.cs.ru.nl/~rverdult/Designed_to_Fail_A_USB-Connected_Reader_for_Online_Banking-NORDSEC_2012.pdf)

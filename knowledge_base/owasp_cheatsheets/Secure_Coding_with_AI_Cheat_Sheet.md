@@ -348,9 +348,3 @@ AI-generated code must have a human owner. Every AI-assisted change should be re
 | A08: Software and Data Integrity Failures | Section 10: Prompt-to-Code Supply Chain Risk |
 | A09: Security Logging and Monitoring Failures | Section 9: Prompt Context Leakage, Section 11: CI/CD Agents |
 | A10: Server-Side Request Forgery | Section 3: Indirect Prompt Injection, Section 4: MCP and Tool Security |
-
-## References
-
-- [NIST SP 800-218: Secure Software Development Framework](https://nvlpubs.nist.gov/nistpubs/SpecialPublications/NIST.SP.800-218.pdf)
-- [OpenSSF: Concise Guide for Evaluating Open Source Software](https://best.openssf.org/Concise-Guide-for-Evaluating-Open-Source-Software)
-- [OWASP AI Security Verification Standard](https://github.com/OWASP/AISVS)

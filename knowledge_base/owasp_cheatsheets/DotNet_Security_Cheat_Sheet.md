@@ -112,9 +112,3 @@ In [Forms Authentication settings](https://learn.microsoft.com/en-us/dotnet/api/
 ### Windows Communication Foundation (WCF)
 
 Choose a binding and security mode that provide the required confidentiality and authentication. [WCF bindings and security](https://learn.microsoft.com/en-us/dotnet/framework/wcf/feature-details/bindings-and-security) documents their differences: `BasicHttpBinding` is unsecured by default but supports HTTPS when configured; `TransportWithMessageCredential` combines transport protection with message credentials. Do not assume a binding name or HTTP method alone secures a service.
-
-## References
-
-- [Microsoft: Secure coding guidelines for .NET](https://learn.microsoft.com/en-us/dotnet/standard/security/secure-coding-guidelines)
-- [Microsoft: Configure ASP.NET Core Identity](https://learn.microsoft.com/en-us/aspnet/core/security/authentication/identity-configuration?view=aspnetcore-10.0)
-- [Microsoft: Prevent cross-site request forgery in ASP.NET Core](https://learn.microsoft.com/en-us/aspnet/core/security/anti-request-forgery?view=aspnetcore-10.0)

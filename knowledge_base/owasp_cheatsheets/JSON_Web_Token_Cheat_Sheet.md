@@ -518,10 +518,3 @@ Two further requirements apply to JWE:
 **Note:**
 
 Full JWE implementation guidance is out of scope for this cheat sheet and will be addressed in a dedicated JWE cheat sheet.
-
-## References
-
-- [RFC 7519: JSON Web Token](https://datatracker.ietf.org/doc/html/rfc7519)
-- [RFC 8725: JSON Web Token Best Current Practices](https://datatracker.ietf.org/doc/html/rfc8725)
-- [RFC 7516: JSON Web Encryption](https://datatracker.ietf.org/doc/html/rfc7516)
-- [RFC 7517: JSON Web Key](https://datatracker.ietf.org/doc/html/rfc7517)

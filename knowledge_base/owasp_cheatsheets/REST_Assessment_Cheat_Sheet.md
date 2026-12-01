@@ -113,8 +113,3 @@ Missing or weak limits let an attacker guess credentials, harvest data or consum
 ## Related Resources
 
 See the [REST Security Cheat Sheet](REST_Security_Cheat_Sheet.md) for implementation guidance corresponding to these assessment topics.
-
-## References
-
-- [RFC 8725: JSON Web Token Best Current Practices](https://datatracker.ietf.org/doc/html/rfc8725)
-- [RFC 6750: OAuth 2.0 Bearer Token Usage](https://www.rfc-editor.org/rfc/rfc6750#section-3.1)

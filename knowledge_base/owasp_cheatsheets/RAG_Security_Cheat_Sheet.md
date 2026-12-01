@@ -376,9 +376,3 @@ When any component of the RAG pipeline fails, the system must deny the request r
 - Fall back to model-only responses when retrieval fails. This bypasses all RAG security controls.
 - Silently degrade functionality. Users and operators must know when the system is not operating with full security controls.
 - Treat pipeline failures as performance issues. In a security context, a failed retrieval or a failed access control check is a security event.
-
-## References
-
-- [OWASP AISVS C08: Memory, Embeddings and Vector Database Security](https://github.com/OWASP/AISVS/blob/main/1.0/en/0x10-C08-Memory-Embeddings-and-Vector-Database.md)
-- [NIST AI 100-2e2025: Adversarial Machine Learning — A Taxonomy and Terminology of Attacks and Mitigations](https://nvlpubs.nist.gov/nistpubs/ai/NIST.AI.100-2e2025.pdf)
-- [Song and Raghunathan: Information Leakage in Embedding Models](https://arxiv.org/abs/2004.00053)

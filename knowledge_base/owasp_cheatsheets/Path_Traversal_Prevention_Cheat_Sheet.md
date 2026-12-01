@@ -125,9 +125,3 @@ Use the platform's path functions for these cases instead of parsing paths yours
 ## File Inclusion
 
 Passing user input to `include`, `require`, template loaders or similar functions lets an attacker load an unintended file and, depending on the language, run it as code. Map the input to a fixed allowlist of templates or modules instead of using it as a path. In PHP, [`open_basedir`](https://www.php.net/manual/en/ini.core.php#ini.open-basedir) limits which directory trees `include` and `fopen()` can access, which is a useful extra layer but not a replacement for not using the input as a path.
-
-## References
-
-- [CWE-22: Improper Limitation of a Pathname to a Restricted Directory](https://cwe.mitre.org/data/definitions/22.html)
-- [OWASP WSTG-ATHZ-01 Testing Directory Traversal File Include](https://wstg.owasp.org/v4.2/4-Web_Application_Security_Testing/05-Authorization_Testing/01-Testing_Directory_Traversal_File_Include/)
-- [Microsoft: Naming Files, Paths, and Namespaces](https://learn.microsoft.com/en-us/windows/win32/fileio/naming-a-file)

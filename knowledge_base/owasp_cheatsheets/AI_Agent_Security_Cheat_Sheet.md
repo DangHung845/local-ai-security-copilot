@@ -597,8 +597,3 @@ For production agents, retain evidence that shows:
 - Rely solely on model output for authorization decisions.
 - Skip adversarial testing after prompt, tool, memory, retrieval, or provider changes.
 - Permit unlimited recursion, retries, or tool chaining.
-
-## References
-
-- [OWASP LLM06:2025 Excessive Agency](https://genai.owasp.org/llmrisk/llm062025-excessive-agency/)
-- [NIST Artificial Intelligence Risk Management Framework (AI RMF 1.0)](https://doi.org/10.6028/NIST.AI.100-1)

@@ -239,9 +239,3 @@ Use this checklist together with the W3C [registration](https://www.w3.org/TR/we
 - Minimize stored authenticator metadata and restrict access to it.
 - Monitor registration, authentication, recovery, and administrative mapping changes.
 - Document incident procedures for a compromised authenticator, sync account, RP origin, or WebAuthn library.
-
-## References
-
-- [W3C Web Authentication Level 3](https://www.w3.org/TR/webauthn-3/)
-- [NIST SP 800-63B-4](https://pages.nist.gov/800-63-4/sp800-63b.html)
-- [NIST SP 800-63B-4: Syncable Authenticators](https://pages.nist.gov/800-63-4/sp800-63b/syncable/)

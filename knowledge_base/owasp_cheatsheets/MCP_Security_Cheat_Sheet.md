@@ -169,9 +169,3 @@ If the threat model calls for integrity after TLS termination, choose a reviewed
 - Store secrets in source code, plaintext config files, or logs.
 - Treat optional message signing as a core MCP requirement.
 - Accept server public keys from unverified first-contact responses (TOFU without pinning).
-
-## References
-
-- [MCP: Security Best Practices](https://modelcontextprotocol.io/docs/2026-07-28/tutorials/security/security_best_practices)
-- [MCP: Authorization](https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization)
-- [MCP: Streamable HTTP](https://modelcontextprotocol.io/specification/2026-07-28/basic/transports/streamable-http)

@@ -557,9 +557,3 @@ Attackers attempt to force authentication through legacy protocols or authentica
 - Disable legacy authentication protocols and endpoints that cannot enforce MFA consistently.
 - Prevent fallback from phishing-resistant authenticators to lower-assurance authentication methods unless required by a documented security policy.
 - Follow OAuth 2.0 Security Best Current Practice (RFC 9700) to prevent OAuth protocol-level downgrade and mix-up attacks.
-
-## References
-
-- [NIST SP 800-63B-4: Authentication and Authenticator Management](https://pages.nist.gov/800-63-4/sp800-63b.html)
-- [W3C Web Authentication Level 3](https://www.w3.org/TR/webauthn-3/)
-- [RFC 6238: Time-Based One-Time Password Algorithm](https://datatracker.ietf.org/doc/html/rfc6238)

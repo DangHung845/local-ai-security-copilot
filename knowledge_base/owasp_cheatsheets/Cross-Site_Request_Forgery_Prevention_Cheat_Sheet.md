@@ -501,9 +501,3 @@ Use the official documentation for client-specific behavior and configuration:
 - [Axios request configuration](https://axios.rest/pages/advanced/request-config#withxsrftoken)
 
 Other JavaScript clients, including `fetch`, `XMLHttpRequest`, and jQuery, should follow the same trusted-destination restrictions and server-side validation requirements.
-
-## References
-
-- [W3C: Fetch Metadata Request Headers](https://www.w3.org/TR/fetch-metadata/)
-- [Barth, Jackson, and Mitchell: Robust Defenses for Cross-Site Request Forgery](https://seclab.stanford.edu/websec/csrf/csrf.pdf)
-- [OWASP WSTG: Testing for Cross-Site Request Forgery](https://wstg.owasp.org/v4.2/4-Web_Application_Security_Testing/06-Session_Management_Testing/05-Testing_for_Cross_Site_Request_Forgery/)

@@ -279,8 +279,3 @@ Take a look [here](http://json-lib.sourceforge.net/advanced.html) for the docume
 ### Flexjson (JSON Object Mapper)
 
 Take a look [here](http://flexjson.sourceforge.net/#Serialization) for the documentation.
-
-## References
-
-- [Ruby on Rails: Strong Parameters](https://guides.rubyonrails.org/action_controller_overview.html#strong-parameters)
-- [Spring Framework: DataBinder Security Considerations](https://docs.spring.io/spring-framework/docs/current/javadoc-api/org/springframework/validation/DataBinder.html)

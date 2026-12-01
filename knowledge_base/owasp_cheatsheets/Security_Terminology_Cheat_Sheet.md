@@ -112,8 +112,3 @@ When working with OAuth2, SAML, or OIDC, these terms are frequently used:
 | **Principal** | The entity (user, service, or device) being authenticated. | The user logging in |
 
 ---
-
-## References
-
-- [RFC 4949: Internet Security Glossary, Version 2](https://www.rfc-editor.org/info/rfc4949/)
-- [OpenID Connect Core 1.0: Terminology](https://openid.net/specs/openid-connect-core-1_0.html#Terminology)

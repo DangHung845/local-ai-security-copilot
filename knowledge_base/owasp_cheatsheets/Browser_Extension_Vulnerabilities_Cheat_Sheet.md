@@ -328,8 +328,3 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
   }
 });
 ```
-
-## References
-
-- [Chrome Extensions: Stay Secure](https://developer.chrome.com/docs/extensions/mv3/security/)
-- [MDN: WebExtension Security Best Practices](https://developer.mozilla.org/en-US/docs/Mozilla/Add-ons/WebExtensions/Security_best_practices)

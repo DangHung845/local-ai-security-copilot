@@ -260,9 +260,3 @@ The consolidated controls below align with the AI-system-specific verification r
 - Treat transport protection as protection from a compromised component after TLS termination.
 - Allow anonymous agents to access screening services.
 - Assume that a one-time identity check is sufficient for ongoing access.
-
-## References
-
-- [FinCEN: Customer Due Diligence Requirements for Financial Institutions](https://www.gpo.gov/fdsys/pkg/FR-2016-05-11/pdf/2016-10567.pdf)
-- [NIST SP 800-53 Rev. 5: Security and Privacy Controls](https://csrc.nist.gov/pubs/sp/800/53/r5/upd1/final)
-- [OFAC: A Framework for Compliance Commitments](https://ofac.treasury.gov/system/files/126/framework_ofac_cc.pdf)

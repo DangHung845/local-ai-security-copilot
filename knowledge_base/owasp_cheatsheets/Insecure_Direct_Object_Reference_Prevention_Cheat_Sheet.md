@@ -132,8 +132,3 @@ public Document getDocument(@PathVariable Long id) {
     return documentRepository.findById(id).orElseThrow();
 }
 ```
-
-## References
-
-- [CWE-639: Authorization Bypass Through User-Controlled Key](https://cwe.mitre.org/data/definitions/639.html)
-- [OWASP WSTG: Testing for Insecure Direct Object References](https://wstg.owasp.org/v4.2/4-Web_Application_Security_Testing/05-Authorization_Testing/04-Testing_for_Insecure_Direct_Object_References/)
