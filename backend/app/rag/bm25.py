@@ -10,7 +10,7 @@ from app.policy.engine import normalize
 _STOP_VI = ("và là của có không được trong cho các một những này đó khi thì mà bị với từ để gì nào sao "
             "như thế nên cần ra vào lên đã sẽ đang rất cũng hay hoặc nếu về tại theo ở").split()
 _STOP_EN = ("a an the of and or to in on at is are was were be been it its this that for with as by from "
-            "what why how can do does").split()
+            "what why how can do does about").split()
 STOP = set(_STOP_VI) | set(_STOP_EN)
 STOP_FOLD = {normalize(w) for w in STOP}
 
