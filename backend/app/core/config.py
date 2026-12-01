@@ -14,9 +14,16 @@ class Settings(BaseSettings):
     rag_enabled: bool = True
     rag_index_path: str = "data/rag_index.json"
     rag_embed_model: str = "bge-m3"
+    rag_embed_query_prefix: str = ""
+    rag_embed_doc_prefix: str = ""
+    rag_embed_keep_alive: str | None = "30m"
+    rag_embed_num_gpu: int | None = None
     rag_use_embeddings: bool = True
     rag_top_k: int = 4
     rag_min_semantic: float = 0.5
+    rag_min_coverage: float = 0.3
+    rag_candidate_pool: int = 50
+    rag_max_per_source: int = 2
     rag_chroma_dir: str = "data/chroma"
     rag_chroma_collection: str = "security_knowledge"
 

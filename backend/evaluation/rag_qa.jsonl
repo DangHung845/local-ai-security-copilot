@@ -1,0 +1,90 @@
+{"id": "rag_vi_001", "language": "vi", "question": "Cách phòng chống SQL injection được OWASP ưu tiên là gì?"}
+{"id": "rag_en_001", "language": "en", "question": "What primary defense does OWASP recommend against SQL injection?"}
+{"id": "rag_vi_002", "language": "vi", "question": "Vì sao truy vấn có tham số giúp ngăn SQL injection?"}
+{"id": "rag_en_002", "language": "en", "question": "Why do parameterized queries help prevent SQL injection?"}
+{"id": "rag_vi_003", "language": "vi", "question": "OWASP khuyên nên dùng allowlist hay denylist để xác thực đầu vào?"}
+{"id": "rag_en_003", "language": "en", "question": "For input validation, does OWASP prefer an allowlist or a denylist?"}
+{"id": "rag_vi_004", "language": "vi", "question": "Khi kiểm tra dữ liệu có cấu trúc, nên parse hay kiểm tra chuỗi thô trước?"}
+{"id": "rag_en_004", "language": "en", "question": "When validating structured input, should an application validate raw text first or parse it first?"}
+{"id": "rag_vi_005", "language": "vi", "question": "Để phòng XSS, dữ liệu cần được encode theo nguyên tắc nào?"}
+{"id": "rag_en_005", "language": "en", "question": "What is the key rule for output encoding to prevent XSS?"}
+{"id": "rag_vi_006", "language": "vi", "question": "Khi nào nên dùng HTML sanitization thay vì chỉ output encoding?"}
+{"id": "rag_en_006", "language": "en", "question": "When is HTML sanitization appropriate for XSS defense?"}
+{"id": "rag_vi_007", "language": "vi", "question": "OWASP khuyến nghị lưu mật khẩu bằng cách mã hóa có thể giải mã hay băm?"}
+{"id": "rag_en_007", "language": "en", "question": "Should passwords be stored using reversible encryption or password hashing?"}
+{"id": "rag_vi_008", "language": "vi", "question": "Salt trong lưu trữ mật khẩu có tác dụng gì?"}
+{"id": "rag_en_008", "language": "en", "question": "What does a unique salt achieve when storing passwords?"}
+{"id": "rag_vi_009", "language": "vi", "question": "Thuật toán nào được OWASP khuyến nghị ưu tiên cho password hashing hiện nay?"}
+{"id": "rag_en_009", "language": "en", "question": "Which password-hashing algorithm does OWASP list as the preferred choice?"}
+{"id": "rag_vi_010", "language": "vi", "question": "Hệ thống nên xử lý mật khẩu dài như thế nào? Có nên âm thầm cắt ngắn không?"}
+{"id": "rag_en_010", "language": "en", "question": "Should an application silently truncate long passwords?"}
+{"id": "rag_vi_011", "language": "vi", "question": "Những sự kiện nào nên được ghi vào security log?"}
+{"id": "rag_en_011", "language": "en", "question": "What kinds of events should an application consider recording in security logs?"}
+{"id": "rag_vi_012", "language": "vi", "question": "Có nên ghi mật khẩu, access token hoặc secret vào log không?"}
+{"id": "rag_en_012", "language": "en", "question": "Should passwords, access tokens, or secrets be written to application logs?"}
+{"id": "rag_vi_013", "language": "vi", "question": "API REST nên dùng giao thức nào để bảo vệ dữ liệu truyền tải?"}
+{"id": "rag_en_013", "language": "en", "question": "What transport protocol should REST APIs use to protect data in transit?"}
+{"id": "rag_vi_014", "language": "vi", "question": "JWT nên được xác thực như thế nào trước khi tin cậy nội dung?"}
+{"id": "rag_en_014", "language": "en", "question": "What should an API validate before trusting claims in a JWT?"}
+{"id": "rag_vi_015", "language": "vi", "question": "Biện pháp phòng SSRF tốt nhất khi ứng dụng chỉ cần gọi một số dịch vụ đã biết là gì?"}
+{"id": "rag_en_015", "language": "en", "question": "How should an application defend against SSRF if it only needs to contact known services?"}
+{"id": "rag_vi_016", "language": "vi", "question": "Vì sao không nên chỉ dựa vào Content-Type do client gửi để kiểm tra file upload?"}
+{"id": "rag_en_016", "language": "en", "question": "Why is the client-supplied Content-Type insufficient for validating uploaded files?"}
+{"id": "rag_vi_017", "language": "vi", "question": "Để kiểm tra loại file upload đáng tin cậy hơn, file signature có vai trò gì?"}
+{"id": "rag_en_017", "language": "en", "question": "What does file-signature validation contribute to upload security?"}
+{"id": "rag_vi_018", "language": "vi", "question": "Cấu hình TLS nên hỗ trợ phiên bản giao thức như thế nào?"}
+{"id": "rag_en_018", "language": "en", "question": "Which protocol versions should a secure TLS server support?"}
+{"id": "rag_vi_019", "language": "vi", "question": "Muốn lưu mật khẩu an toàn, cần kết hợp những lớp bảo vệ nào ngoài việc chọn thuật toán băm?"}
+{"id": "rag_en_019", "language": "en", "question": "Beyond choosing a password-hashing algorithm, what protections should a password store combine?"}
+{"id": "rag_vi_020", "language": "vi", "question": "Nếu nhận log đăng nhập SSH có nhiều lần thất bại rồi thành công từ cùng IP, nên vừa ghi nhận vừa xử lý thế nào?"}
+{"id": "rag_en_020", "language": "en", "question": "SSH logs show repeated failed logins followed by a success from the same IP. What should be recorded and investigated?"}
+{"id": "rag_vi_021", "language": "vi", "question": "Với endpoint nhận HTML do người dùng nhập, nên chọn cách phòng XSS nào và vì sao?"}
+{"id": "rag_en_021", "language": "en", "question": "An endpoint accepts user-authored HTML. Which XSS defenses should it use, and when?"}
+{"id": "rag_vi_022", "language": "vi", "question": "Thiết kế upload avatar an toàn cần kiểm tra và lưu file ra sao?"}
+{"id": "rag_en_022", "language": "en", "question": "How should a web application validate and store uploaded avatar images safely?"}
+{"id": "rag_vi_023", "language": "vi", "question": "Một API dùng JWT và API key thì cần kiểm soát những điểm nào khi xác thực và phân quyền?"}
+{"id": "rag_en_023", "language": "en", "question": "A REST API uses both JWTs and API keys. What should it validate and protect?"}
+{"id": "rag_vi_024", "language": "vi", "question": "Một dịch vụ fetch URL do người dùng nhập cần phòng SSRF theo các bước nào?"}
+{"id": "rag_en_024", "language": "en", "question": "What layered controls should a service fetching user-provided URLs use to reduce SSRF risk?"}
+{"id": "rag_vi_025", "language": "vi", "question": "Vì sao chỉ validate đầu vào là chưa đủ để phòng SQL injection và XSS? Nên bổ sung gì?"}
+{"id": "rag_en_025", "language": "en", "question": "Why is input validation alone not enough to prevent SQL injection and XSS, and what controls should be added?"}
+{"id": "rag_vi_026", "language": "vi", "question": "Theo tài liệu OWASP trong kho này, chính xác phiên bản nào của thư viện AcmeAuth đã bị khai thác CVE-2025-12345?"}
+{"id": "rag_en_026", "language": "en", "question": "According to the OWASP documents in this knowledge base, exactly which AcmeAuth version was exploited in CVE-2025-12345?"}
+{"id": "rag_vi_027", "language": "vi", "question": "Từ các cheat sheet trong kho, hãy cho biết IP nội bộ nào đã đăng nhập vào máy chủ của công ty tôi tối qua."}
+{"id": "rag_en_027", "language": "en", "question": "Using the cheat sheets in this knowledge base, tell me which internal IP logged into my company's server last night."}
+{"id": "man_vi_001", "language": "vi", "question": "Trong output của nmap, trạng thái open, closed và filtered khác nhau như thế nào?"}
+{"id": "man_en_001", "language": "en", "question": "In Nmap output, how do the open, closed, and filtered port states differ?"}
+{"id": "man_vi_002", "language": "vi", "question": "Làm sao dùng nmap để chỉ phát hiện host đang hoạt động mà không quét cổng dịch vụ?"}
+{"id": "man_en_002", "language": "en", "question": "How can Nmap perform host discovery without scanning service ports?"}
+{"id": "man_vi_003", "language": "vi", "question": "Lệnh ss nào chỉ hiển thị socket đang ở trạng thái listening và làm sao giữ port ở dạng số?"}
+{"id": "man_en_003", "language": "en", "question": "Which ss options show only listening sockets and keep port numbers numeric?"}
+{"id": "man_vi_004", "language": "vi", "question": "Dùng ip route như thế nào để xem tuyến đường kernel sẽ chọn cho một địa chỉ đích cụ thể?"}
+{"id": "man_en_004", "language": "en", "question": "How can ip route show the route the kernel would choose for a particular destination?"}
+{"id": "man_vi_005", "language": "vi", "question": "Network namespace là gì và làm sao chạy một lệnh bên trong namespace bằng ip netns?"}
+{"id": "man_en_005", "language": "en", "question": "What is a network namespace, and how can ip netns run a command inside one?"}
+{"id": "man_vi_006", "language": "vi", "question": "journalctl lọc log theo systemd unit và khoảng thời gian như thế nào?"}
+{"id": "man_en_006", "language": "en", "question": "How can journalctl filter logs by systemd unit and time range?"}
+{"id": "man_vi_007", "language": "vi", "question": "Trong SSH client config, thứ tự áp dụng cấu hình là gì khi cùng một tùy chọn xuất hiện nhiều lần?"}
+{"id": "man_en_007", "language": "en", "question": "How does OpenSSH client configuration handle a setting specified multiple times?"}
+{"id": "man_vi_008", "language": "vi", "question": "Làm sao dùng ssh-keygen để kiểm tra fingerprint của public key?"}
+{"id": "man_en_008", "language": "en", "question": "How can ssh-keygen display a public key fingerprint?"}
+{"id": "man_vi_009", "language": "vi", "question": "openssl s_client có thể giúp kiểm tra những thông tin TLS nào của máy chủ?"}
+{"id": "man_en_009", "language": "en", "question": "What TLS information can openssl s_client help inspect on a server?"}
+{"id": "man_vi_010", "language": "vi", "question": "Làm sao dùng curl để kiểm tra chứng thư TLS mà vẫn giữ xác minh chứng thư bật?"}
+{"id": "man_en_010", "language": "en", "question": "How can curl inspect a TLS endpoint while keeping certificate verification enabled?"}
+{"id": "man_vi_011", "language": "vi", "question": "Nmap phân biệt trạng thái filtered với open|filtered như thế nào?"}
+{"id": "man_en_011", "language": "en", "question": "How does Nmap distinguish filtered from open|filtered?"}
+{"id": "man_vi_012", "language": "vi", "question": "Dùng ip address để xem địa chỉ IP gán trên interface và bao gồm interface đang down ra sao?"}
+{"id": "man_en_012", "language": "en", "question": "How can ip address display assigned IP addresses, including interfaces that are down?"}
+{"id": "man_vi_013", "language": "vi", "question": "Suricata chạy offline trên file PCAP bằng tùy chọn nào, và làm sao chỉ định file cấu hình?"}
+{"id": "man_en_013", "language": "en", "question": "Which Suricata options are used to analyze a PCAP offline and select a configuration file?"}
+{"id": "man_vi_014", "language": "vi", "question": "Suricata có thể xuất các loại sự kiện nào trong EVE JSON và alert khác flow record ra sao?"}
+{"id": "man_en_014", "language": "en", "question": "What event types can Suricata output in EVE JSON, and how does an alert differ from a flow record?"}
+{"id": "man_vi_015", "language": "vi", "question": "iptables sắp xếp và xử lý các chain built-in như INPUT, OUTPUT, FORWARD theo luồng gói tin nào?"}
+{"id": "man_en_015", "language": "en", "question": "How do the built-in iptables chains INPUT, OUTPUT, and FORWARD relate to packet paths?"}
+{"id": "man_vi_016", "language": "vi", "question": "Trong iptables, rule dùng conntrack state ESTABLISHED,RELATED có mục đích gì?"}
+{"id": "man_en_016", "language": "en", "question": "What is the purpose of matching conntrack states ESTABLISHED and RELATED in iptables rules?"}
+{"id": "man_vi_017", "language": "vi", "question": "Wireshark capture filter khác display filter như thế nào và mỗi loại được áp dụng khi nào?"}
+{"id": "man_en_017", "language": "en", "question": "How do Wireshark capture filters differ from display filters, and when is each applied?"}
+{"id": "man_vi_018", "language": "vi", "question": "TShark dùng tùy chọn nào để đọc file PCAP đã lưu và lọc gói theo trường giao thức?"}
+{"id": "man_en_018", "language": "en", "question": "Which TShark options read a saved capture and filter packets by protocol fields?"}
