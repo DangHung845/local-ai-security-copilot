@@ -18,6 +18,9 @@ venv/
 *.log
 logs/
 
+# Generated evaluation reports
+backend/evaluation/reports/
+
 # Local databases and vector stores
 *.db
 chroma_db/
