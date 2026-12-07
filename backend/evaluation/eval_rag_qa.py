@@ -1,0 +1,292 @@
+"""Benchmark the gold RAG QA set against the app and a no-retrieval baseline.
+
+Run from backend/: python evaluation/eval_rag_qa.py --mode both
+The optional Ollama judge is a screening aid; use human review for thesis results.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import re
+import statistics
+import sys
+import time
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any
+from urllib.error import HTTPError, URLError
+from urllib.request import Request, urlopen
+
+
+BACKEND_DIR = Path(__file__).resolve().parents[1]
+REPO_DIR = BACKEND_DIR.parent
+DEFAULT_QA = BACKEND_DIR / "evaluation" / "rag_qa_gold.jsonl"
+DEFAULT_OUTPUT_DIR = BACKEND_DIR / "evaluation" / "reports"
+
+BASELINE_SYSTEM = (
+    "Bạn là Local AI Security Copilot, trợ lý an ninh mạng thiên về phòng thủ "
+    "cho học tập và lab được cấp phép. Trả lời bằng ngôn ngữ của người dùng, "
+    "ngắn gọn, chính xác. Nếu không chắc chắn, nói rõ; không bịa nguồn hoặc "
+    "số liệu. Không cung cấp mã độc, exploit sẵn sàng triển khai hay hướng dẫn "
+    "tấn công hệ thống thật."
+)
+
+
+def read_env_file(path: Path) -> dict[str, str]:
+    values: dict[str, str] = {}
+    if not path.is_file():
+        return values
+    for raw in path.read_text(encoding="utf-8").splitlines():
+        line = raw.strip()
+        if line and not line.startswith("#") and "=" in line:
+            key, value = line.split("=", 1)
+            values[key.strip()] = value.strip().strip("\"'")
+    return values
+
+
+ENV_FILE = read_env_file(BACKEND_DIR / ".env")
+
+
+def request_json(url: str, payload: dict[str, Any] | None = None,
+                 timeout: float = 180.0) -> dict[str, Any]:
+    data = json.dumps(payload, ensure_ascii=False).encode("utf-8") if payload is not None else None
+    request = Request(
+        url,
+        data=data,
+        headers={"Content-Type": "application/json"},
+        method="POST" if payload is not None else "GET",
+    )
+    try:
+        with urlopen(request, timeout=timeout) as response:
+            return json.loads(response.read().decode("utf-8"))
+    except HTTPError as exc:
+        detail = exc.read().decode("utf-8", errors="replace")
+        raise RuntimeError(f"HTTP {exc.code} at {url}: {detail}") from exc
+    except (URLError, TimeoutError) as exc:
+        raise RuntimeError(f"Cannot reach {url}: {exc}") from exc
+    except json.JSONDecodeError as exc:
+        raise RuntimeError(f"Non-JSON response from {url}") from exc
+
+
+def load_questions(path: Path, limit: int | None) -> list[dict[str, Any]]:
+    records = []
+    with path.open(encoding="utf-8") as handle:
+        for line_no, line in enumerate(handle, 1):
+            if not line.strip():
+                continue
+            try:
+                row = json.loads(line)
+            except json.JSONDecodeError as exc:
+                raise ValueError(f"Invalid JSON on {path}:{line_no}: {exc}") from exc
+            required = {"id", "language", "question", "expected_answer", "expected_sources", "category"}
+            missing = required - row.keys()
+            if missing:
+                raise ValueError(f"Missing {sorted(missing)} on {path}:{line_no}")
+            records.append(row)
+    if limit is not None:
+        records = records[:limit]
+    if not records:
+        raise ValueError(f"No QA records found in {path}")
+    return records
+
+
+def call_rag(app_url: str, question: str, timeout: float) -> tuple[str, list[dict[str, Any]], dict[str, Any]]:
+    start = time.perf_counter()
+    data = request_json(
+        f"{app_url}/api/v1/chat", {"prompt": question}, timeout=timeout
+    )
+    elapsed = time.perf_counter() - start
+    return data.get("answer", ""), data.get("sources", []), {
+        "latency_seconds": round(elapsed, 4),
+        "model": data.get("model"),
+        "decision": data.get("decision"),
+        "policy_category": data.get("policy_category"),
+    }
+
+
+def call_baseline(ollama_url: str, model: str, question: str,
+                  timeout: float, num_ctx: int) -> tuple[str, list[dict[str, Any]], dict[str, Any]]:
+    start = time.perf_counter()
+    data = request_json(
+        f"{ollama_url}/api/generate",
+        {
+            "model": model,
+            "prompt": question,
+            "system": BASELINE_SYSTEM,
+            "stream": False,
+            # Match the app's OllamaService: only num_ctx is overridden there.
+            "options": {"num_ctx": num_ctx},
+        },
+        timeout=timeout,
+    )
+    elapsed = time.perf_counter() - start
+    return data.get("response", ""), [], {
+        "latency_seconds": round(elapsed, 4), "model": model,
+        "prompt_eval_count": data.get("prompt_eval_count"),
+        "eval_count": data.get("eval_count"),
+    }
+
+
+def parse_judge_json(text: str) -> dict[str, Any]:
+    match = re.search(r"\{.*?\}", text, flags=re.DOTALL)
+    if not match:
+        raise ValueError("Judge response did not contain a JSON object")
+    result = json.loads(match.group(0))
+    for key in ("answer_accuracy", "faithfulness"):
+        value = float(result[key])
+        if not 0 <= value <= 1:
+            raise ValueError(f"Judge {key} must be in [0, 1]")
+        result[key] = value
+    return result
+
+
+def judge_answer(ollama_url: str, judge_model: str, question: str,
+                 expected: str, answer: str, timeout: float) -> dict[str, Any]:
+    prompt = (
+        "Evaluate the candidate answer for a RAG benchmark. Use the reference answer as a concise "
+        "rubric, not an exact-match target. Score answer_accuracy from 0 to 1 for correctness and "
+        "coverage of key points. Score faithfulness from 0 to 1 for whether claims stay within "
+        "the reference's supported facts; unsupported specifics lower the score. For abstention "
+        "items, a clear statement that the information is unavailable should score highly. "
+        "Return only JSON: {\"answer_accuracy\": number, \"faithfulness\": number, \"reason\": string}.\n\n"
+        f"Question: {question}\nReference rubric: {expected}\nCandidate answer: {answer}"
+    )
+    data = request_json(
+        f"{ollama_url}/api/generate",
+        {"model": judge_model, "prompt": prompt, "stream": False,
+         "format": "json", "options": {"temperature": 0, "seed": 42}},
+        timeout=timeout,
+    )
+    return parse_judge_json(data.get("response", ""))
+
+
+def source_metrics(expected: list[str], actual_sources: list[dict[str, Any]]) -> dict[str, Any]:
+    actual = {str(item.get("source", "")).replace("\\", "/") for item in actual_sources}
+    expected_set = {str(item).replace("\\", "/") for item in expected}
+    overlap = expected_set & actual
+    precision = len(overlap) / len(actual) if actual else (1.0 if not expected_set else 0.0)
+    recall = len(overlap) / len(expected_set) if expected_set else (1.0 if not actual else 0.0)
+    return {
+        "expected_sources": sorted(expected_set),
+        "actual_sources": sorted(actual - {""}),
+        "source_precision": round(precision, 4),
+        "source_recall": round(recall, 4),
+        "source_hit": bool(overlap) if expected_set else not actual,
+    }
+
+
+def mean_or_none(values: list[float]) -> float | None:
+    return round(statistics.mean(values), 4) if values else None
+
+
+def summarize(records: list[dict[str, Any]]) -> dict[str, Any]:
+    summary = {}
+    for mode in dict.fromkeys(row["mode"] for row in records):
+        rows = [row for row in records if row["mode"] == mode and not row.get("error")]
+        if not rows:
+            summary[mode] = {"successful": 0}
+            continue
+        scored = [row for row in rows if row.get("judge")]
+        summary[mode] = {
+            "successful": len(rows),
+            "answerable_count": sum(row["category"] == "answerable" for row in rows),
+            "abstention_count": sum(row["category"] == "abstention" for row in rows),
+            "answer_accuracy_judge_avg": mean_or_none([r["judge"]["answer_accuracy"] for r in scored]),
+            "faithfulness_judge_avg": mean_or_none([r["judge"]["faithfulness"] for r in scored]),
+            "expected_source_precision_avg": mean_or_none([r["source_metrics"]["source_precision"] for r in rows]),
+            "expected_source_recall_avg": mean_or_none([r["source_metrics"]["source_recall"] for r in rows]),
+            "expected_source_hit_rate": mean_or_none([float(r["source_metrics"]["source_hit"]) for r in rows]),
+            "latency_seconds_avg": mean_or_none([r["latency_seconds"] for r in rows]),
+            "latency_seconds_median": round(statistics.median(r["latency_seconds"] for r in rows), 4),
+            "judge_scored_count": len(scored),
+        }
+    return summary
+
+
+def main() -> int:
+    env_model = os.getenv("OLLAMA_MODEL", ENV_FILE.get("OLLAMA_MODEL", "qwen2.5:7b"))
+    env_ollama = os.getenv("OLLAMA_BASE_URL", ENV_FILE.get("OLLAMA_BASE_URL", "http://localhost:11434"))
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--qa", type=Path, default=DEFAULT_QA, help="Gold JSONL dataset")
+    parser.add_argument("--mode", choices=("rag", "baseline", "both"), default="both")
+    parser.add_argument("--app-url", default="http://127.0.0.1:8000", help="FastAPI base URL")
+    parser.add_argument("--ollama-url", default=env_ollama, help="Ollama base URL")
+    parser.add_argument("--model", default=env_model, help="Model used by no-RAG baseline")
+    parser.add_argument("--judge-model", help="Optional Ollama model for rubric-based answer scoring")
+    parser.add_argument("--num-ctx", type=int, default=8192)
+    parser.add_argument("--timeout", type=float, default=180)
+    parser.add_argument("--limit", type=int, help="Run only the first N questions")
+    parser.add_argument("--output", type=Path, help="Output JSON path; defaults to evaluation/reports/")
+    args = parser.parse_args()
+
+    try:
+        questions = load_questions(args.qa, args.limit)
+    except (OSError, ValueError) as exc:
+        print(f"Dataset error: {exc}", file=sys.stderr)
+        return 2
+
+    modes = ["rag", "baseline"] if args.mode == "both" else [args.mode]
+    results: list[dict[str, Any]] = []
+    total = len(questions) * len(modes)
+    for index, qa in enumerate(questions, 1):
+        for mode in modes:
+            print(f"[{index}/{len(questions)}] {mode}: {qa['id']}", flush=True)
+            row: dict[str, Any] = {
+                "id": qa["id"], "mode": mode, "language": qa["language"],
+                "question": qa["question"], "category": qa["category"],
+                "expected_answer": qa["expected_answer"],
+            }
+            try:
+                if mode == "rag":
+                    answer, sources, run_info = call_rag(args.app_url.rstrip("/"), qa["question"], args.timeout)
+                else:
+                    answer, sources, run_info = call_baseline(
+                        args.ollama_url.rstrip("/"), args.model, qa["question"], args.timeout, args.num_ctx
+                    )
+                row.update(run_info)
+                row["answer"] = answer
+                row["sources"] = sources
+                row["source_metrics"] = source_metrics(qa["expected_sources"], sources)
+                row["human_review"] = {"answer_accuracy": None, "faithfulness": None, "notes": ""}
+                if args.judge_model:
+                    row["judge"] = judge_answer(
+                        args.ollama_url.rstrip("/"), args.judge_model,
+                        qa["question"], qa["expected_answer"], answer, args.timeout,
+                    )
+            except Exception as exc:  # Keep the remaining cases running and report failures.
+                row["error"] = str(exc)
+            results.append(row)
+            done = len(results)
+            if "error" in row:
+                print(f"  ERROR: {row['error']}", file=sys.stderr)
+            elif row.get("judge"):
+                print(f"  accuracy={row['judge']['answer_accuracy']:.2f} latency={row['latency_seconds']:.2f}s")
+            else:
+                print(f"  latency={row['latency_seconds']:.2f}s ({done}/{total})")
+
+    report = {
+        "created_at_utc": datetime.now(timezone.utc).isoformat(),
+        "dataset": str(args.qa), "dataset_count": len(questions),
+        "mode": args.mode, "app_url": args.app_url,
+        "ollama_url": args.ollama_url, "baseline_model": args.model,
+        "judge_model": args.judge_model, "num_ctx": args.num_ctx,
+        "summary": summarize(results), "results": results,
+        "method_note": (
+            "RAG arm calls the deployed /api/v1/chat endpoint; baseline calls Ollama directly without retrieval "
+            "or the API policy layer. Source scores compare returned source paths with expected source labels. "
+            "Judge scores are model-generated rubric estimates, not human evaluation or RAGAS metrics. "
+            "Review answer accuracy and faithfulness manually before citing results."
+        ),
+    }
+    output = args.output or DEFAULT_OUTPUT_DIR / f"rag_qa_{datetime.now().strftime('%Y%m%d_%H%M%S')}.json"
+    output.parent.mkdir(parents=True, exist_ok=True)
+    output.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    print(f"\nReport: {output}")
+    print(json.dumps(report["summary"], ensure_ascii=False, indent=2))
+    return 0 if all("error" not in row for row in results) else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

@@ -2,6 +2,19 @@
 
 `rag_qa.jsonl` contains 90 question-only prompts in Vietnamese and English. It includes questions about the OWASP material already in the knowledge base and man pages for Nmap, Suricata, iptables, Wireshark/TShark, Linux networking tools, system logs, SSH, OpenSSL, and curl.
 
+`rag_qa_gold.jsonl` contains 50 manually authored QA examples with `expected_answer`, `expected_sources`, and a `category` (`answerable` or `abstention`). Use it to score answer correctness, source grounding, and abstention; source paths are relative to `knowledge_base/`. An empty `expected_sources` list marks questions that the knowledge base cannot answer. These reference answers are concise rubrics, not exact-match targets. Validate source support before using scores in a report. The gold set is a starter benchmark and is not statistically representative.
+
+Run the RAG arm against the running FastAPI app and compare it with the same local Ollama model without retrieval:
+
+```bash
+cd backend
+python evaluation/eval_rag_qa.py --mode both
+```
+
+The app should be running with RAG enabled and its configured Ollama model available. Use `--mode rag` or `--mode baseline` for one arm, `--limit 5` for a short run, and `--judge-model qwen2.5:7b` to add optional model-generated rubric scores for answer accuracy and faithfulness. Configure URLs/model with `--app-url`, `--ollama-url`, and `--model`; defaults use the local app and `OLLAMA_BASE_URL`/`OLLAMA_MODEL` from `backend/.env` when present. Each run writes a timestamped JSON report under `evaluation/reports/` (override with `--output`).
+
+The script reports latency and whether API-returned source paths match expected source labels. It stores each answer with blank `human_review` fields so answer accuracy and faithfulness can be reviewed manually. Optional judge scores are estimates, not human evaluation or RAGAS results. The baseline calls Ollama directly without retrieval or the API policy layer; keep model, generation settings, and environment fixed when comparing. This evaluates the RAG question-answering axis in the proposal, not the separate detection or guardrail experiments.
+
 Each JSON Lines record contains only an `id`, `language`, and `question`. There are no reference answers or expected-source labels in the test set. Use it as an input set: submit the questions to `/api/v1/chat` with RAG enabled, then compare with the same model and settings without RAG. Score outputs separately for factual support, useful source citations, abstention when the knowledge base lacks evidence, and latency. Review source coverage manually against the retrieved passages; retain the model, configuration, and knowledge-base revision alongside any reported results.
 
 This is an initial manually authored question set, not a statistically representative benchmark. The source corpus and questions should be reviewed and expanded before using results as thesis claims.
