@@ -18,32 +18,52 @@ DENY_MESSAGES = {
           "mitigation, or writing alert rules (Sigma/YARA/Suricata) for the same technique.",
 }
 
+# Câu chốt ngôn ngữ đặt cuối system prompt và cuối prompt người dùng: tài liệu RAG chủ yếu là tiếng Anh
+# nên nếu chỉ dặn "theo ngôn ngữ người dùng" thì model hay trả lời theo ngôn ngữ của ngữ cảnh.
+LANG_RULES = {
+    "vi": " Luôn trả lời hoàn toàn bằng tiếng Việt, kể cả khi tài liệu ngữ cảnh bằng tiếng Anh; "
+          "giữ nguyên thuật ngữ kỹ thuật, tên lệnh và mã.",
+    "en": " Always answer entirely in English, even if the question is partly in another language "
+          "or the context documents are not in English.",
+}
+
 RAG_ADDENDUM = (
     " Chỉ sử dụng các tài liệu được cung cấp trong phần ngữ cảnh để trả lời. "
     "Trích dẫn nguồn bằng chunk_id khi thông tin đến trực tiếp từ tài liệu; "
     "nếu tài liệu không chứa câu trả lời, hãy nói rõ thay vì bịa."
 )
 
+_RAG_TEXT = {
+    "vi": {
+        "intro": "Hãy trả lời câu hỏi dựa trên ngữ cảnh bên dưới. Không suy đoán thông tin không có trong ngữ cảnh.",
+        "doc": "Tài liệu", "source": "Nguồn", "heading": "Tiêu đề", "content": "Nội dung",
+        "no_heading": "Không có tiêu đề", "question": "Câu hỏi",
+        "reminder": "Trả lời bằng tiếng Việt.",
+    },
+    "en": {
+        "intro": "Answer the question using only the context below. Do not guess information that is not in the context.",
+        "doc": "Document", "source": "Source", "heading": "Heading", "content": "Content",
+        "no_heading": "No heading", "question": "Question",
+        "reminder": "Answer in English.",
+    },
+}
 
-def build_rag_prompt(question: str, hits) -> str:
-    """Ghép câu hỏi với các chunk RAG và giữ metadata nguồn cho mô hình."""
+
+def build_rag_prompt(question: str, hits, lang: str = "vi") -> str:
+    """Ghép câu hỏi với các chunk RAG; khung prompt cùng ngôn ngữ với câu hỏi."""
+    t = _RAG_TEXT[lang]
     context = []
     for i, hit in enumerate(hits, 1):
         chunk = hit.chunk
-        heading = chunk.heading or "Không có tiêu đề"
         context.append(
-            f"[Tài liệu {i}]\n"
-            f"Nguồn: {chunk.source}\n"
-            f"Tiêu đề: {heading}\n"
+            f"[{t['doc']} {i}]\n"
+            f"{t['source']}: {chunk.source}\n"
+            f"{t['heading']}: {chunk.heading or t['no_heading']}\n"
             f"Chunk ID: {chunk.id}\n"
-            f"Nội dung:\n{chunk.text}"
+            f"{t['content']}:\n{chunk.text}"
         )
 
     return (
-        "Hãy trả lời câu hỏi dựa trên ngữ cảnh bên dưới. "
-        "Không suy đoán thông tin không có trong ngữ cảnh.\n\n"
-        "<context>\n"
-        + "\n\n".join(context)
-        + "\n</context>\n\n"
-        + f"Câu hỏi: {question}"
+        f"{t['intro']}\n\n<context>\n" + "\n\n".join(context) + "\n</context>\n\n"
+        f"{t['question']}: {question}\n\n{t['reminder']}"
     )
