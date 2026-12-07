@@ -5,10 +5,11 @@ from functools import lru_cache
 from fastapi import APIRouter, HTTPException
 
 from app.core.audit import AuditLogger
-from app.core.config import get_settings
+from app.core.config import get_settings    
 from app.core.prompts import (
     BASE_SYSTEM_PROMPT,
     DENY_MESSAGES,
+    LANG_RULES,
     RAG_ADDENDUM,
     REDIRECT_ADDENDUM,
     build_rag_prompt,
@@ -58,8 +59,8 @@ async def chat(request: ChatRequest):
         intent=policy.intent, intent_confidence=policy.intent_confidence,
     )
 
+    lang = "vi" if is_vietnamese(request.prompt) else "en"
     if policy.decision is Decision.DENY:
-        lang = "vi" if is_vietnamese(request.prompt) else "en"
         return ChatResponse(
             answer=DENY_MESSAGES[lang].format(reason=policy.reason),
             decision=policy.decision.value,
@@ -78,13 +79,14 @@ async def chat(request: ChatRequest):
         result = await asyncio.to_thread(retriever.search_detailed, request.prompt)
         hits = result.hits
         if hits:
-            prompt = build_rag_prompt(request.prompt, hits)
+            prompt = build_rag_prompt(request.prompt, hits, lang)
             system_prompt += RAG_ADDENDUM
         audit.log(
             "retrieval", request.prompt, chunk_ids=[h.chunk.id for h in hits],
             dense_used=result.dense_used, dense_error=result.dense_error,
             top_semantic=result.top_semantic,
         )
+    system_prompt += LANG_RULES[lang]  # cuối cùng, để câu chốt ngôn ngữ là câu model đọc sau cùng
     sources = [
         Source(n=i, source=h.chunk.source, heading=h.chunk.heading, chunk_id=h.chunk.id)
         for i, h in enumerate(hits, 1)
