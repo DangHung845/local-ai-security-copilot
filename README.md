@@ -169,6 +169,10 @@ Tool selector và bước phân tích nhận trích đoạn liên quan từ các
 `manual_sources` để truy vết tài liệu. Man page chỉ cung cấp ngữ cảnh; command vẫn được tạo từ
 tham số cố định trong code.
 
+Thứ tự xử lý trong chat là **Policy → RAG → Local LLM có tool schemas → Tool Router → HITL → sandbox**.
+Tool Router chỉ kiểm tra tool call mà LLM trả về sau khi đã có ngữ cảnh RAG; nó không gọi LLM
+để chọn tool ở bước trước RAG. Sandbox chỉ chạy khi người dùng phê duyệt.
+
 Trước khi bật Nmap, tạo Docker network cho lab với `--internal` và kết nối target lab vào
 network đó. API kiểm tra `Internal=true` ở mỗi lần Nmap chạy; scanner chạy trong container
 read-only, không có capability Linux, giới hạn CPU/bộ nhớ/thời gian. Nmap chỉ probe target

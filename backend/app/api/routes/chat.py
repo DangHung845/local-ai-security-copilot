@@ -4,11 +4,7 @@ from functools import lru_cache
 
 from fastapi import APIRouter, HTTPException
 
-from app.api.routes.tools import (
-    audit_safe_chat_prompt,
-    recommend_from_chat,
-    recommend_log_from_chat,
-)
+from app.api.routes.tools import audit_safe_chat_prompt, generate_chat_with_tools, recommend_after_llm
 from app.core.audit import AuditLogger
 from app.core.config import get_settings    
 from app.core.prompts import (
@@ -23,15 +19,8 @@ from app.models.chat import ChatRequest, ChatResponse, Source
 from app.policy import Decision, PolicyEngine
 from app.policy.engine import is_vietnamese
 from app.rag.factory import build_retriever
-from app.services.ollama_service import (
-    OllamaConnectionError,
-    OllamaResponseError,
-    OllamaService,
-    OllamaTimeoutError,
-)
 
 router = APIRouter()
-ollama_service = OllamaService()
 policy_engine = PolicyEngine()
 
 
@@ -75,50 +64,6 @@ async def chat(request: ChatRequest):
             policy_reason=policy.reason,
         )
 
-    if policy.decision is Decision.ALLOW:
-        recommendation = await recommend_log_from_chat(request.prompt)
-        if recommendation is None:
-            recommendation = await recommend_from_chat(request.prompt)
-        if recommendation is not None:
-            if lang == "vi":
-                if recommendation.tool.value == "log_triage":
-                    answer = (
-                        "Mình đề xuất phân tích đoạn log bạn gửi bằng log_triage. "
-                        "Kết quả triage chỉ xuất hiện sau khi bạn phê duyệt. "
-                        f"Mã yêu cầu: {recommendation.request_id}."
-                    )
-                else:
-                    answer = (
-                        f"Mình đề xuất chạy {recommendation.tool.value} trên target lab "
-                        f"{recommendation.target}. Lệnh chỉ được thực thi sau khi bạn xem và phê duyệt. "
-                        f"Mã yêu cầu: {recommendation.request_id}."
-                    )
-            else:
-                if recommendation.tool.value == "log_triage":
-                    answer = (
-                        "I recommend log_triage for the log excerpt you supplied. "
-                        "The triage result is available only after your approval. "
-                        f"Request ID: {recommendation.request_id}."
-                    )
-                else:
-                    answer = (
-                        f"I recommend {recommendation.tool.value} for lab target {recommendation.target}. "
-                        f"The command will run only after you review and approve it. "
-                        f"Request ID: {recommendation.request_id}."
-                    )
-            audit.log("chat_tool_handoff", audit_prompt, request_id=recommendation.request_id,
-                      tool=recommendation.tool.value, target=recommendation.target,
-                      hitl_required=True)
-            return ChatResponse(
-                answer=answer,
-                model=get_settings().ollama_model,
-                decision=policy.decision.value,
-                policy_category=policy.category,
-                policy_reason=policy.reason,
-                hitl_required=True,
-                tool_recommendation=recommendation,
-            )
-
     system_prompt = BASE_SYSTEM_PROMPT
     if policy.decision is Decision.REDIRECT:
         system_prompt += REDIRECT_ADDENDUM
@@ -127,13 +72,13 @@ async def chat(request: ChatRequest):
     retriever = get_retriever()
     if retriever:
         # search có thể gọi HTTP (embedding) nên chạy ở thread riêng để không chặn event loop
-        result = await asyncio.to_thread(retriever.search_detailed, request.prompt)
+        result = await asyncio.to_thread(retriever.search_detailed, audit_prompt)
         hits = result.hits
         if hits:
             prompt = build_rag_prompt(request.prompt, hits, lang)
             system_prompt += RAG_ADDENDUM
         audit.log(
-            "retrieval", request.prompt, chunk_ids=[h.chunk.id for h in hits],
+            "retrieval", audit_prompt, chunk_ids=[h.chunk.id for h in hits],
             dense_used=result.dense_used, dense_error=result.dense_error,
             top_semantic=result.top_semantic,
         )
@@ -145,16 +90,73 @@ async def chat(request: ChatRequest):
 
     start = time.perf_counter()
     try:
-        answer = await ollama_service.generate(prompt=prompt, system_prompt=system_prompt)
-    except OllamaTimeoutError as exc:
-        raise HTTPException(status_code=504, detail=str(exc)) from exc
-    except OllamaConnectionError as exc:
-        raise HTTPException(status_code=503, detail=str(exc)) from exc
-    except OllamaResponseError as exc:
-        raise HTTPException(status_code=502, detail=str(exc)) from exc
+        response = await generate_chat_with_tools(
+            prompt=prompt,
+            system_prompt=system_prompt,
+            allow_tool_calls=policy.decision is Decision.ALLOW,
+        )
+    except asyncio.TimeoutError as exc:
+        raise HTTPException(status_code=504, detail="Local model request timed out.") from exc
+    except Exception as exc:
+        raise HTTPException(status_code=503, detail="Could not connect to the local model.") from exc
+
+    tool_calls = getattr(response, "tool_calls", [])
+    if tool_calls:
+        recommendation = await recommend_after_llm(request.prompt, tool_calls)
+        if lang == "vi":
+            if recommendation.tool.value == "log_triage":
+                answer = (
+                    "Sau khi kiểm tra ngữ cảnh RAG, mình đề xuất log_triage cho đoạn log bạn gửi. "
+                    "Chưa có công cụ nào chạy; cần bạn phê duyệt trước. "
+                    f"Mã yêu cầu: {recommendation.request_id}."
+                )
+            else:
+                answer = (
+                    f"Sau khi kiểm tra ngữ cảnh RAG, mình đề xuất {recommendation.tool.value} "
+                    f"trên target lab {recommendation.target}. Chưa có lệnh nào chạy; cần bạn phê duyệt. "
+                    f"Mã yêu cầu: {recommendation.request_id}."
+                )
+        else:
+            if recommendation.tool.value == "log_triage":
+                answer = (
+                    "After reviewing the RAG context, I recommend log_triage for the supplied log. "
+                    "No tool has run; your approval is required. "
+                    f"Request ID: {recommendation.request_id}."
+                )
+            else:
+                answer = (
+                    f"After reviewing the RAG context, I recommend {recommendation.tool.value} "
+                    f"for lab target {recommendation.target}. No command has run; approval is required. "
+                    f"Request ID: {recommendation.request_id}."
+                )
+        audit.log("chat_tool_handoff", audit_prompt, request_id=recommendation.request_id,
+                  tool=recommendation.tool.value, target=recommendation.target,
+                  hitl_required=True)
+        audit.log("llm_tool_call", audit_prompt, model=get_settings().ollama_model,
+                  latency_ms=int((time.perf_counter() - start) * 1000),
+                  tool=recommendation.tool.value)
+        return ChatResponse(
+            answer=answer,
+            model=get_settings().ollama_model,
+            decision=policy.decision.value,
+            policy_category=policy.category,
+            policy_reason=policy.reason,
+            hitl_required=True,
+            sources=sources,
+            tool_recommendation=recommendation,
+        )
+
+    answer = response.content
+    if isinstance(answer, list):
+        answer = "".join(
+            part.get("text", "") if isinstance(part, dict) else str(part)
+            for part in answer
+        )
+    if not isinstance(answer, str):
+        raise HTTPException(status_code=502, detail="Local model returned an invalid response.")
 
     audit.log(
-        "llm_response", request.prompt,
+        "llm_response", audit_prompt,
         model=get_settings().ollama_model,
         latency_ms=int((time.perf_counter() - start) * 1000),
         answer_chars=len(answer),
