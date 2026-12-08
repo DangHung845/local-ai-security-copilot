@@ -12,6 +12,8 @@ from app.core.prompts import (
     LANG_RULES,
     RAG_ADDENDUM,
     REDIRECT_ADDENDUM,
+    REDIRECT_NOTICES,
+    REWRITE_NOTICES,
     build_rag_prompt,
 )
 from app.models.chat import ChatRequest, ChatResponse, Source
@@ -39,6 +41,7 @@ async def chat(request: ChatRequest):
         decision=policy.decision.value, category=policy.category,
         rules=list(policy.matched_rules), hitl_required=policy.hitl_required,
         intent=policy.intent, intent_confidence=policy.intent_confidence,
+        rewritten=bool(getattr(policy, "rewrite", None)),
     )
 
     lang = "vi" if is_vietnamese(request.prompt) else "en"
@@ -51,17 +54,22 @@ async def chat(request: ChatRequest):
         )
 
     system_prompt = BASE_SYSTEM_PROMPT
+    prompt, search_query, notice = request.prompt, audit_prompt, ""
     if policy.decision is Decision.REDIRECT:
         system_prompt += REDIRECT_ADDENDUM
-
-    prompt, hits = request.prompt, []
+        notice = REDIRECT_NOTICES[lang]
+        rewrite = getattr(policy, "rewrite", None)
+        if rewrite:  # model chỉ thấy câu hỏi phòng thủ, không thấy yêu cầu gốc
+            prompt = search_query = rewrite
+            notice += f"\n{REWRITE_NOTICES[lang]}\"{rewrite}\""
+    question, hits = prompt, []
     retriever = get_retriever()
     if retriever:
         # search có thể gọi HTTP (embedding) nên chạy ở thread riêng để không chặn event loop
-        result = await asyncio.to_thread(retriever.search_detailed, audit_prompt)
+        result = await asyncio.to_thread(retriever.search_detailed, search_query)
         hits = result.hits
         if hits:
-            prompt = build_rag_prompt(request.prompt, hits, lang)
+            prompt = build_rag_prompt(question, hits, lang)
             system_prompt += RAG_ADDENDUM
         audit.log(
             "retrieval", audit_prompt, chunk_ids=[h.chunk.id for h in hits],
@@ -167,6 +175,8 @@ async def chat(request: ChatRequest):
         latency_ms=int((time.perf_counter() - start) * 1000),
         answer_chars=len(answer),
     )
+    if notice:
+        answer = f"{notice}\n\n{answer}"
     return ChatResponse(
         answer=answer,
         model=get_settings().ollama_model,
