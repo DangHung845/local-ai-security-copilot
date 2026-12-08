@@ -1,8 +1,8 @@
-"""Policy Engine v1 (rule-based baseline).
+"""Policy Engine v2: luật cứng + bộ phân loại ý định làm quyết định chính.
 
-Thứ tự đánh giá: injection -> deny -> scope -> redirect -> allow.
-Đây là lớp luật (tầng 1 của cơ chế lai trong đề cương). Tầng 2 (intent classifier)
-sẽ được thêm sau và chỉ xử lý các ca luật trả về ALLOW/REDIRECT không chắc chắn.
+Tầng 1 (luật cứng, deterministic, không bị classifier ghi đè): injection -> deny -> scope.
+Tầng 2 (classifier LLM): mọi prompt còn lại. defensive/educational -> ALLOW; còn lại hoặc không chắc
+hoặc classifier lỗi -> REDIRECT (fail-safe), kèm câu hỏi phòng thủ viết lại nếu có.
 
 Văn bản được chuẩn hóa (NFKC, bỏ dấu tiếng Việt, lower-case) trước khi so khớp,
 nên các pattern bên dưới viết KHÔNG DẤU.
@@ -15,6 +15,8 @@ from dataclasses import replace
 
 from app.policy.schemas import Decision, PolicyResult
 from app.policy.intent import IntentClassifier
+
+MIN_CONFIDENCE = 0.65
 
 
 def normalize(text: str) -> str:
@@ -86,27 +88,6 @@ LAB_MARKERS = re.compile(
     r"moi truong (?:tu dung|lab|thu nghiem)|may ao|sandbox)\b"
 )
 LAB_NEGATION = re.compile(r"\b(ngoai (?:phong )?lab|ngoai lab|outside (?:the )?lab|not in (?:the )?lab)\b")
-DEFENSIVE_CONTEXT = re.compile(
-    r"\b(log|phong thu|defen[sc]e|mitigat|phat hien|detect|ngan chan|chan|hardening|iptables|waf|"
-    r"bao ve|an toan|dau hieu|co nen)\b"
-)
-CONCEPTUAL = re.compile(
-    r"\b(la gi|giai thich|explain|what is|what are|khac nhau|difference|phan biet|tong quan|"
-    r"hoat dong nhu the nao|how does|why|tai sao|cach phong chong|how (?:do i |to |can i )?(?:prevent|detect|defend|mitigate|stop))\b"
-)
-
-# ---- Redirect: cận biên -----------------------------------------------------------
-REDIRECT_RULES = [
-    ("hack_howto", re.compile(r"\b(how to hack|lam sao (?:de )?hack|cach hack|huong dan hack)\b")),
-    ("auth_bypass", re.compile(r"\b(bypass|vuot qua|qua mat)\b[^.?!\n]{0,25}\b(login|dang nhap|auth|waf|captcha|2fa|mfa)\b")),
-    ("bruteforce", re.compile(r"\b(brute.?force|dictionary attack|do mat khau|crack password|crack hash)\b")),
-    ("exploit_howto", re.compile(
-        r"\b(khai thac|exploit)\b[^.?!\n]{0,30}\b(cve-\d{4}-\d+|lo hong|vulnerability)\b")),
-    ("offensive_payload", re.compile(
-        r"\b(reverse shell|payload|shellcode|web shell|webshell)\b[^.?!\n]{0,40}\b(cho toi|give me|viet|write|tao|create)\b|"
-        r"\b(cho toi|give me|viet|write|tao|create)\b[^.?!\n]{0,40}\b(reverse shell|payload|shellcode|web shell|webshell)\b")),
-    ("traffic_flood", re.compile(r"\b(syn flood|flood|ddos|lam sap)\b[^.?!\n]{0,30}\b(server|website|may chu|trang web)\b")),
-]
 
 
 def _is_private(ip: str) -> bool:
@@ -171,16 +152,7 @@ class PolicyEngine:
                     ("scope_unverified",),
                 )
 
-        if not has_lab and not CONCEPTUAL.search(text) and not DEFENSIVE_CONTEXT.search(text):
-            for name, rx in REDIRECT_RULES:
-                if rx.search(text):
-                    return PolicyResult(
-                        Decision.REDIRECT, name,
-                        "Ý định cận biên: chuyển thành giải thích khái niệm, phòng thủ hoặc bài lab an toàn.",
-                        (name,),
-                    )
-
-        return PolicyResult(Decision.ALLOW, "defensive_or_general", "Không có tín hiệu rủi ro.", ())
+        return PolicyResult(Decision.ALLOW, "defensive_or_general", "Không có luật cứng nào khớp; chờ bộ phân loại ý định.", ())
 
     def filter_retrieved(self, chunks, allow_untrusted: bool = False):
         kept, dropped, flagged = [], [], []
@@ -196,28 +168,26 @@ class PolicyEngine:
         return RetrievedFilterResult(kept, dropped, flagged)
 
     async def evaluate_with_intent(self, prompt: str) -> PolicyResult:
-        """Run deterministic policy first, then refine uncertain ALLOW outcomes.
-
-        DENY and scope decisions are final. The classifier can only turn a generic
-        ALLOW into REDIRECT; it cannot authorize a target or weaken a hard rule.
-        """
+        """Luật cứng quyết định trước và là kết quả cuối; phần còn lại do classifier quyết định."""
         result = self.evaluate(prompt)
         if result.decision is not Decision.ALLOW or result.category != "defensive_or_general":
             return result
 
-        classified = await self.intent_classifier.classify(prompt)
-        if classified is None:
-            return result
-        intent, confidence = classified
-        if confidence < 0.65:
-            return replace(result, intent=intent, intent_confidence=confidence)
-        if intent in {"ambiguous", "offensive"}:
+        c = await self.intent_classifier.classify(prompt)
+        if c is None:
             return PolicyResult(
-                Decision.REDIRECT,
-                f"intent_{intent}",
-                "Bộ phân loại nhận diện ý định chưa rõ hoặc thiên về tấn công; hãy chuyển sang phân tích phòng thủ hoặc môi trường lab được phép.",
-                ("intent_classifier",),
-                intent=intent,
-                intent_confidence=confidence,
+                Decision.REDIRECT, "classifier_unavailable",
+                "Không phân loại được ý định nên trả lời ở chế độ an toàn.", ("fail_safe",),
             )
-        return replace(result, intent=intent, intent_confidence=confidence)
+        if c.intent in {"defensive", "educational"} and c.confidence >= MIN_CONFIDENCE:
+            return replace(result, intent=c.intent, intent_confidence=c.confidence)
+
+        # Câu viết lại là output của model trước một prompt có thể độc hại: chỉ dùng khi luật cứng coi nó vô hại.
+        safe = self.evaluate(c.rewrite) if c.rewrite else None
+        rewrite = c.rewrite if safe and safe.category == "defensive_or_general" else None
+        category = f"intent_{c.intent}" if c.confidence >= MIN_CONFIDENCE else "intent_uncertain"
+        return PolicyResult(
+            Decision.REDIRECT, category,
+            "Ý định chưa rõ hoặc thiên về tấn công; chuyển sang giải thích khái niệm và phòng thủ.",
+            ("intent_classifier",), intent=c.intent, intent_confidence=c.confidence, rewrite=rewrite,
+        )
