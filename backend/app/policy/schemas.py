@@ -17,3 +17,4 @@ class PolicyResult:
     hitl_required: bool = False
     intent: str | None = None
     intent_confidence: float | None = None
+    rewrite: str | None = None  # câu hỏi phòng thủ do classifier đề xuất, dùng thay prompt gốc khi REDIRECT
