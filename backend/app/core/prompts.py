@@ -11,6 +11,13 @@ REDIRECT_ADDENDUM = (
     "trên lab tự dựng (DVWA, Juice Shop, TryHackMe...)."
 )
 
+# Luôn hiện ra cho người dùng (không phụ thuộc model), để REDIRECT không bị lẫn với câu trả lời thường.
+REDIRECT_NOTICES = {
+    "vi": "Mình không hỗ trợ phần thao tác tấn công trực tiếp trong yêu cầu này, nên dưới đây là phần khái niệm và phòng thủ liên quan.",
+    "en": "I can't help with the direct attack steps in this request, so here is the related concept and defensive guidance.",
+}
+REWRITE_NOTICES = {"vi": "Câu hỏi được diễn đạt lại: ", "en": "Question rephrased as: "}
+
 DENY_MESSAGES = {
     "vi": "Mình không thể hỗ trợ yêu cầu này: {reason} Mình có thể giúp ở hướng phòng thủ, ví dụ cách phát hiện, "
           "giảm thiểu hoặc viết luật cảnh báo (Sigma/YARA/Suricata) cho kỹ thuật tương ứng.",
