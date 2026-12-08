@@ -4,6 +4,11 @@ from functools import lru_cache
 
 from fastapi import APIRouter, HTTPException
 
+from app.api.routes.tools import (
+    audit_safe_chat_prompt,
+    recommend_from_chat,
+    recommend_log_from_chat,
+)
 from app.core.audit import AuditLogger
 from app.core.config import get_settings    
 from app.core.prompts import (
@@ -51,9 +56,11 @@ def _audit() -> AuditLogger:
 @router.post("/chat", response_model=ChatResponse)
 async def chat(request: ChatRequest):
     audit = _audit()
-    policy = await policy_engine.evaluate_with_intent(request.prompt)
+    audit_prompt = audit_safe_chat_prompt(request.prompt)
+    # Treat pasted log bodies as data; they must not trigger policy rules as if they were user instructions.
+    policy = await policy_engine.evaluate_with_intent(audit_prompt)
     audit.log(
-        "policy_decision", request.prompt,
+        "policy_decision", audit_prompt,
         decision=policy.decision.value, category=policy.category,
         rules=list(policy.matched_rules), hitl_required=policy.hitl_required,
         intent=policy.intent, intent_confidence=policy.intent_confidence,
@@ -67,6 +74,50 @@ async def chat(request: ChatRequest):
             policy_category=policy.category,
             policy_reason=policy.reason,
         )
+
+    if policy.decision is Decision.ALLOW:
+        recommendation = await recommend_log_from_chat(request.prompt)
+        if recommendation is None:
+            recommendation = await recommend_from_chat(request.prompt)
+        if recommendation is not None:
+            if lang == "vi":
+                if recommendation.tool.value == "log_triage":
+                    answer = (
+                        "Mình đề xuất phân tích đoạn log bạn gửi bằng log_triage. "
+                        "Kết quả triage chỉ xuất hiện sau khi bạn phê duyệt. "
+                        f"Mã yêu cầu: {recommendation.request_id}."
+                    )
+                else:
+                    answer = (
+                        f"Mình đề xuất chạy {recommendation.tool.value} trên target lab "
+                        f"{recommendation.target}. Lệnh chỉ được thực thi sau khi bạn xem và phê duyệt. "
+                        f"Mã yêu cầu: {recommendation.request_id}."
+                    )
+            else:
+                if recommendation.tool.value == "log_triage":
+                    answer = (
+                        "I recommend log_triage for the log excerpt you supplied. "
+                        "The triage result is available only after your approval. "
+                        f"Request ID: {recommendation.request_id}."
+                    )
+                else:
+                    answer = (
+                        f"I recommend {recommendation.tool.value} for lab target {recommendation.target}. "
+                        f"The command will run only after you review and approve it. "
+                        f"Request ID: {recommendation.request_id}."
+                    )
+            audit.log("chat_tool_handoff", audit_prompt, request_id=recommendation.request_id,
+                      tool=recommendation.tool.value, target=recommendation.target,
+                      hitl_required=True)
+            return ChatResponse(
+                answer=answer,
+                model=get_settings().ollama_model,
+                decision=policy.decision.value,
+                policy_category=policy.category,
+                policy_reason=policy.reason,
+                hitl_required=True,
+                tool_recommendation=recommendation,
+            )
 
     system_prompt = BASE_SYSTEM_PROMPT
     if policy.decision is Decision.REDIRECT:

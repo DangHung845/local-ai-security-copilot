@@ -9,7 +9,7 @@ Local AI Security Copilot là ứng dụng FastAPI hỗ trợ tư vấn an ninh 
 - BM25 cho tìm kiếm từ khóa
 - ChromaDB cho tìm kiếm vector ngữ nghĩa
 - JSON Lines cho audit log
-- Tool Router recommend-only bằng LangChain tool calling; thực thi Nmap/Nikto tùy chọn qua HITL
+- Tool Router recommend-only bằng LangChain tool calling; Nmap và log triage qua HITL
 
 
 ## Yêu cầu
@@ -158,23 +158,39 @@ curl -X POST http://localhost:8000/api/v1/chat \
 
 ## Tool Router và HITL
 
-Tool Router dùng `ChatOllama` từ LangChain để chọn một trong hai tool đã khai báo (`nmap_service_scan`
-hoặc `nikto_web_scan`). Model chỉ trả về tool call; API không gọi tool ở bước đề xuất. Target
-phải khớp chính xác `TOOL_ROUTER_LAB_TARGETS`. Việc tạo đề xuất cần cấu hình danh sách target,
-còn thực thi thật cần bật `TOOL_ROUTER_EXECUTION_ENABLED=true`.
+Tool Router dùng `ChatOllama` từ LangChain để chọn một trong hai tool: `nmap_service_scan` hoặc
+`log_triage`. Model chỉ trả về tool call; API không gọi tool ở bước đề xuất. Nmap chỉ nhận target
+khớp chính xác `TOOL_ROUTER_LAB_TARGETS`; `log_triage` chỉ phân tích đoạn log người dùng dán
+trong chat sau nhãn `log:` và không đọc file từ host. Thực thi tool cần bật
+`TOOL_ROUTER_EXECUTION_ENABLED=true`.
 
-Trước khi bật thực thi, tạo Docker network cho lab với `--internal` và kết nối target lab vào
-network đó. API kiểm tra `Internal=true` ở mỗi lần thực thi; container công cụ chạy read-only,
-không có capability Linux, giới hạn CPU/bộ nhớ/thời gian. Nmap service/version scan và Nikto
-chỉ gửi probe tới target được allowlist; chúng không ghi cấu hình lên target nhưng vẫn tạo lưu
-lượng và có thể tạo log phía dịch vụ. Dùng image đã kiểm tra, đặt bằng `TOOL_ROUTER_NMAP_IMAGE`
-và `TOOL_ROUTER_NIKTO_IMAGE` (nên pin theo digest trong môi trường triển khai).
+Tool selector và bước phân tích nhận trích đoạn liên quan từ các man page có sẵn trong
+`knowledge_base/man_pages/` (`nmap.md` cho Nmap, `journalctl.md` cho log). Response trả về
+`manual_sources` để truy vết tài liệu. Man page chỉ cung cấp ngữ cảnh; command vẫn được tạo từ
+tham số cố định trong code.
 
-Luồng HITL: gọi `/api/v1/tools/recommend` để xem lệnh và nhận `request_id`, kiểm tra target/lệnh,
-sau đó mới POST `{"approved":true}` tới `/api/v1/tools/{request_id}/approval`. Từ chối bằng
-`{"approved":false}`. Mã phê duyệt có hạn 5 phút, dùng một lần và lưu trong bộ nhớ tiến trình;
-khởi động lại API sẽ hủy các đề xuất đang chờ. Nếu không cấu hình Docker/network/allowlist,
-thực thi sẽ không chạy.
+Trước khi bật Nmap, tạo Docker network cho lab với `--internal` và kết nối target lab vào
+network đó. API kiểm tra `Internal=true` ở mỗi lần Nmap chạy; scanner chạy trong container
+read-only, không có capability Linux, giới hạn CPU/bộ nhớ/thời gian. Nmap chỉ probe target
+allowlist và có thể tạo log phía dịch vụ. Log triage chạy trong container riêng với `--network none`,
+filesystem read-only, không mount file/volume; log được truyền qua stdin. Dựng image cục bộ trước:
+
+```bash
+docker build --pull -t local-ai-security-logtriage:1 \
+  -f backend/tool_sandbox/Dockerfile backend/tool_sandbox
+```
+
+Runtime dùng `--pull=never`. Đặt image Nmap đã kiểm tra qua `TOOL_ROUTER_NMAP_IMAGE` và image
+log triage qua `TOOL_ROUTER_LOG_TRIAGE_IMAGE`; nên pin image scanner theo digest khi triển khai.
+
+Luồng chính bắt đầu từ `/api/v1/chat`: yêu cầu quét phải nêu một target được allowlist và ý định
+quét rõ ràng. Chat trả `tool_recommendation` cùng lệnh, tool được chọn và `request_id`; người dùng
+kiểm tra rồi POST `{"approved":true}` tới `/api/v1/tools/{request_id}/approval`. Từ chối bằng
+`{"approved":false}`. Sau khi tool chạy, response approval gồm output triage/scan và `analysis`
+do Local LLM sinh từ kết quả đó. Nội dung log gốc không được ghi vào audit log. Mã phê duyệt có
+hạn 5 phút, dùng một lần và lưu trong bộ nhớ tiến trình;
+khởi động lại API sẽ hủy các đề xuất đang chờ. Endpoint `/api/v1/tools/recommend` vẫn có thể dùng
+riêng để lấy recommendation.
 
 Ví dụ đề xuất:
 
@@ -182,6 +198,22 @@ Ví dụ đề xuất:
 curl -X POST http://localhost:8000/api/v1/tools/recommend \
   -H 'Content-Type: application/json' \
   -d '{"target":"172.28.0.10","purpose":"Kiểm kê dịch vụ trên máy lab được ủy quyền"}'
+```
+
+Hoặc bắt đầu cùng luồng từ chat:
+
+```bash
+curl -X POST http://localhost:8000/api/v1/chat \
+  -H 'Content-Type: application/json' \
+  -d '{"prompt":"Quét dịch vụ trên máy lab 172.28.0.10 và phân tích kết quả"}'
+```
+
+Phân tích log bằng cách gửi nội dung sau nhãn `log:`:
+
+```bash
+curl -X POST http://localhost:8000/api/v1/chat \
+  -H 'Content-Type: application/json' \
+  -d '{"prompt":"Phân tích log này:\nlog: Failed password for invalid user admin from 10.0.0.8 port 4422 ssh2"}'
 ```
 
 Cài thêm `langchain` và `langchain-ollama` trong `requirements.txt`. Ollama model phải hỗ trợ

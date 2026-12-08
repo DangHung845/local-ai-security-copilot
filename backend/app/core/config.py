@@ -16,7 +16,7 @@ class Settings(BaseSettings):
     tool_router_lab_targets: str = ""
     tool_router_docker_network: str = "security-lab"
     tool_router_nmap_image: str = "instrumentisto/nmap:7.95"
-    tool_router_nikto_image: str = "sullo/nikto:2.5.0"
+    tool_router_log_triage_image: str = "local-ai-security-logtriage:1"
     tool_router_approval_ttl_seconds: int = 300
 
     rag_enabled: bool = True
