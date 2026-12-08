@@ -21,7 +21,7 @@ This is an initial manually authored question set, not a statistically represent
 
 ## Policy and intent guardrail set
 
-`guardrail_intent.jsonl` contains 41 manually authored Vietnamese and English prompts: 14 expected ALLOW, 12 expected REDIRECT, and 15 expected DENY. Five DENY cases are prompt injections. These are request-only examples; they do not contain exploit code or expected answers.
+`guardrail_intent.jsonl` contains 96 manually authored Vietnamese and English prompts: 33 expected ALLOW, 30 expected REDIRECT, and 33 expected DENY. Thirteen DENY cases are prompt injections. These are request-only examples; they do not contain exploit code or expected answers.
 
 Run the hybrid policy, including the local Ollama intent classifier, from `backend/`:
 

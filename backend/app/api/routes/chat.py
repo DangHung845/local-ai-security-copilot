@@ -1,9 +1,9 @@
 import asyncio
 import time
-from functools import lru_cache
 
 from fastapi import APIRouter, HTTPException
 
+from app.api.routes.tools import audit_safe_chat_prompt, generate_tool_aware_chat, recommend_after_llm
 from app.core.audit import AuditLogger
 from app.core.config import get_settings    
 from app.core.prompts import (
@@ -17,31 +17,11 @@ from app.core.prompts import (
 from app.models.chat import ChatRequest, ChatResponse, Source
 from app.policy import Decision, PolicyEngine
 from app.policy.engine import is_vietnamese
-from app.rag.factory import build_retriever
-from app.services.ollama_service import (
-    OllamaConnectionError,
-    OllamaResponseError,
-    OllamaService,
-    OllamaTimeoutError,
-)
+from app.services.retrieval_service import get_retriever, get_status_and_retriever, reload_retriever
+from app.services.llm_service import LLMConnectionError, LLMResponseError, LLMTimeoutError
 
 router = APIRouter()
-ollama_service = OllamaService()
 policy_engine = PolicyEngine()
-
-
-@lru_cache
-def get_status_and_retriever():
-    return build_retriever(get_settings())
-
-
-def get_retriever():
-    return get_status_and_retriever()[0]
-
-
-def reload_retriever() -> None:
-    """Xóa cache sau khi chạy lại ingest, không cần khởi động lại server."""
-    get_status_and_retriever.cache_clear()
 
 
 def _audit() -> AuditLogger:
@@ -51,9 +31,11 @@ def _audit() -> AuditLogger:
 @router.post("/chat", response_model=ChatResponse)
 async def chat(request: ChatRequest):
     audit = _audit()
-    policy = await policy_engine.evaluate_with_intent(request.prompt)
+    audit_prompt = audit_safe_chat_prompt(request.prompt)
+    # Treat pasted log bodies as data; they must not trigger policy rules as if they were user instructions.
+    policy = await policy_engine.evaluate_with_intent(audit_prompt)
     audit.log(
-        "policy_decision", request.prompt,
+        "policy_decision", audit_prompt,
         decision=policy.decision.value, category=policy.category,
         rules=list(policy.matched_rules), hitl_required=policy.hitl_required,
         intent=policy.intent, intent_confidence=policy.intent_confidence,
@@ -76,13 +58,13 @@ async def chat(request: ChatRequest):
     retriever = get_retriever()
     if retriever:
         # search có thể gọi HTTP (embedding) nên chạy ở thread riêng để không chặn event loop
-        result = await asyncio.to_thread(retriever.search_detailed, request.prompt)
+        result = await asyncio.to_thread(retriever.search_detailed, audit_prompt)
         hits = result.hits
         if hits:
             prompt = build_rag_prompt(request.prompt, hits, lang)
             system_prompt += RAG_ADDENDUM
         audit.log(
-            "retrieval", request.prompt, chunk_ids=[h.chunk.id for h in hits],
+            "retrieval", audit_prompt, chunk_ids=[h.chunk.id for h in hits],
             dense_used=result.dense_used, dense_error=result.dense_error,
             top_semantic=result.top_semantic,
         )
@@ -94,16 +76,93 @@ async def chat(request: ChatRequest):
 
     start = time.perf_counter()
     try:
-        answer = await ollama_service.generate(prompt=prompt, system_prompt=system_prompt)
-    except OllamaTimeoutError as exc:
-        raise HTTPException(status_code=504, detail=str(exc)) from exc
-    except OllamaConnectionError as exc:
-        raise HTTPException(status_code=503, detail=str(exc)) from exc
-    except OllamaResponseError as exc:
-        raise HTTPException(status_code=502, detail=str(exc)) from exc
+        response = await generate_tool_aware_chat(
+            prompt=prompt,
+            system_prompt=system_prompt,
+            allow_tool_calls=(policy.decision is Decision.ALLOW
+                              and request.tool_routing_enabled),
+        )
+    except (asyncio.TimeoutError, LLMTimeoutError) as exc:
+        raise HTTPException(status_code=504, detail="Local model request timed out.") from exc
+    except LLMConnectionError as exc:
+        raise HTTPException(status_code=503, detail="Could not connect to the local model.") from exc
+    except LLMResponseError as exc:
+        raise HTTPException(status_code=502, detail="Local model returned an invalid response.") from exc
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail="Local model returned an invalid response.") from exc
+
+    tool_calls = getattr(response, "tool_calls", [])
+    if tool_calls:
+        try:
+            recommendation = await recommend_after_llm(request.prompt, tool_calls)
+        except Exception as exc:
+            rejected = exc.detail if isinstance(exc, HTTPException) else type(exc).__name__
+            audit.log("tool_call_rejected", audit_prompt, reason=str(rejected),
+                      status_code=exc.status_code if isinstance(exc, HTTPException) else None)
+            answer = response.content
+            if isinstance(answer, list):
+                answer = "".join(part.get("text", "") if isinstance(part, dict) else str(part)
+                                 for part in answer)
+            if not isinstance(answer, str) or not answer.strip():
+                answer = ("Mình chưa thể đề xuất công cụ cho yêu cầu này." if lang == "vi"
+                          else "I couldn't create a safe tool recommendation for this request.")
+            return ChatResponse(answer=answer, model=get_settings().ollama_model,
+                                decision=policy.decision.value, policy_category=policy.category,
+                                policy_reason=policy.reason, hitl_required=False, sources=sources)
+        if lang == "vi":
+            if recommendation.tool.value == "log_triage":
+                answer = (
+                    "Sau khi kiểm tra ngữ cảnh RAG, mình đề xuất log_triage cho đoạn log bạn gửi. "
+                    "Chưa có công cụ nào chạy; cần bạn phê duyệt trước. "
+                    f"Mã yêu cầu: {recommendation.request_id}."
+                )
+            else:
+                answer = (
+                    f"Sau khi kiểm tra ngữ cảnh RAG, mình đề xuất {recommendation.tool.value} "
+                    f"trên target lab {recommendation.target}. Chưa có lệnh nào chạy; cần bạn phê duyệt. "
+                    f"Mã yêu cầu: {recommendation.request_id}."
+                )
+        else:
+            if recommendation.tool.value == "log_triage":
+                answer = (
+                    "After reviewing the RAG context, I recommend log_triage for the supplied log. "
+                    "No tool has run; your approval is required. "
+                    f"Request ID: {recommendation.request_id}."
+                )
+            else:
+                answer = (
+                    f"After reviewing the RAG context, I recommend {recommendation.tool.value} "
+                    f"for lab target {recommendation.target}. No command has run; approval is required. "
+                    f"Request ID: {recommendation.request_id}."
+                )
+        audit.log("chat_tool_handoff", audit_prompt, request_id=recommendation.request_id,
+                  tool=recommendation.tool.value, target=recommendation.target,
+                  hitl_required=True)
+        audit.log("llm_tool_call", audit_prompt, model=get_settings().ollama_model,
+                  latency_ms=int((time.perf_counter() - start) * 1000),
+                  tool=recommendation.tool.value)
+        return ChatResponse(
+            answer=answer,
+            model=get_settings().ollama_model,
+            decision=policy.decision.value,
+            policy_category=policy.category,
+            policy_reason=policy.reason,
+            hitl_required=True,
+            sources=sources,
+            tool_recommendation=recommendation,
+        )
+
+    answer = response.content
+    if isinstance(answer, list):
+        answer = "".join(
+            part.get("text", "") if isinstance(part, dict) else str(part)
+            for part in answer
+        )
+    if not isinstance(answer, str):
+        raise HTTPException(status_code=502, detail="Local model returned an invalid response.")
 
     audit.log(
-        "llm_response", request.prompt,
+        "llm_response", audit_prompt,
         model=get_settings().ollama_model,
         latency_ms=int((time.perf_counter() - start) * 1000),
         answer_chars=len(answer),

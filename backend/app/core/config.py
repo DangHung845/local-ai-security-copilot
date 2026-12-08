@@ -11,6 +11,14 @@ class Settings(BaseSettings):
     ollama_num_ctx: int = 8192
     audit_log_path: str = "logs/audit.jsonl"
 
+    # Tool execution is opt-in. Only exact, operator-configured lab targets can be scanned.
+    tool_router_execution_enabled: bool = False
+    tool_router_lab_targets: str = ""
+    tool_router_docker_network: str = "security-lab"
+    tool_router_nmap_image: str = "instrumentisto/nmap:7.95"
+    tool_router_log_triage_image: str = "local-ai-security-logtriage:1"
+    tool_router_approval_ttl_seconds: int = 300
+
     rag_enabled: bool = True
     rag_index_path: str = "data/rag_index.json"
     rag_embed_model: str = "bge-m3"

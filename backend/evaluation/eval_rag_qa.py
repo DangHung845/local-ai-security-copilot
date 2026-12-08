@@ -24,15 +24,7 @@ BACKEND_DIR = Path(__file__).resolve().parents[1]
 REPO_DIR = BACKEND_DIR.parent
 DEFAULT_QA = BACKEND_DIR / "evaluation" / "rag_qa_gold.jsonl"
 DEFAULT_OUTPUT_DIR = BACKEND_DIR / "evaluation" / "reports"
-
-BASELINE_SYSTEM = (
-    "Bạn là Local AI Security Copilot, trợ lý an ninh mạng thiên về phòng thủ "
-    "cho học tập và lab được cấp phép. Trả lời bằng ngôn ngữ của người dùng, "
-    "ngắn gọn, chính xác. Nếu không chắc chắn, nói rõ; không bịa nguồn hoặc "
-    "số liệu. Không cung cấp mã độc, exploit sẵn sàng triển khai hay hướng dẫn "
-    "tấn công hệ thống thật."
-)
-
+sys.path.insert(0, str(BACKEND_DIR))
 
 def read_env_file(path: Path) -> dict[str, str]:
     values: dict[str, str] = {}
@@ -92,10 +84,12 @@ def load_questions(path: Path, limit: int | None) -> list[dict[str, Any]]:
     return records
 
 
-def call_rag(app_url: str, question: str, timeout: float) -> tuple[str, list[dict[str, Any]], dict[str, Any]]:
+def call_rag(app_url: str, question: str, timeout: float,
+             enable_tool_routing: bool = False) -> tuple[str, list[dict[str, Any]], dict[str, Any]]:
     start = time.perf_counter()
     data = request_json(
-        f"{app_url}/api/v1/chat", {"prompt": question}, timeout=timeout
+        f"{app_url}/api/v1/chat",
+        {"prompt": question, "tool_routing_enabled": enable_tool_routing}, timeout=timeout
     )
     elapsed = time.perf_counter() - start
     return data.get("answer", ""), data.get("sources", []), {
@@ -103,29 +97,26 @@ def call_rag(app_url: str, question: str, timeout: float) -> tuple[str, list[dic
         "model": data.get("model"),
         "decision": data.get("decision"),
         "policy_category": data.get("policy_category"),
+        "tool_routing_enabled": enable_tool_routing,
     }
 
 
 def call_baseline(ollama_url: str, model: str, question: str,
                   timeout: float, num_ctx: int) -> tuple[str, list[dict[str, Any]], dict[str, Any]]:
+    # Same LangChain ChatOllama adapter and default sampling settings as the app; only RAG differs.
+    from app.core.prompts import BASE_SYSTEM_PROMPT, LANG_RULES
+    from app.policy.engine import is_vietnamese
+    from app.services.llm_service import LLMService
+
     start = time.perf_counter()
-    data = request_json(
-        f"{ollama_url}/api/generate",
-        {
-            "model": model,
-            "prompt": question,
-            "system": BASELINE_SYSTEM,
-            "stream": False,
-            # Match the app's OllamaService: only num_ctx is overridden there.
-            "options": {"num_ctx": num_ctx},
-        },
-        timeout=timeout,
-    )
+    import asyncio
+    lang = "vi" if is_vietnamese(question) else "en"
+    answer = asyncio.run(LLMService(model=model, base_url=ollama_url, timeout=timeout,
+                                    num_ctx=num_ctx).generate(
+                                        question, BASE_SYSTEM_PROMPT + LANG_RULES[lang]))
     elapsed = time.perf_counter() - start
-    return data.get("response", ""), [], {
+    return answer, [], {
         "latency_seconds": round(elapsed, 4), "model": model,
-        "prompt_eval_count": data.get("prompt_eval_count"),
-        "eval_count": data.get("eval_count"),
     }
 
 
@@ -215,8 +206,12 @@ def main() -> int:
     parser.add_argument("--ollama-url", default=env_ollama, help="Ollama base URL")
     parser.add_argument("--model", default=env_model, help="Model used by no-RAG baseline")
     parser.add_argument("--judge-model", help="Optional Ollama model for rubric-based answer scoring")
-    parser.add_argument("--num-ctx", type=int, default=8192)
-    parser.add_argument("--timeout", type=float, default=180)
+    parser.add_argument("--enable-tool-routing", action="store_true",
+                        help="Allow tools in the RAG arm (disabled by default for a fair comparison)")
+    parser.add_argument("--num-ctx", type=int, default=int(os.getenv(
+        "OLLAMA_NUM_CTX", ENV_FILE.get("OLLAMA_NUM_CTX", "8192"))))
+    parser.add_argument("--timeout", type=float, default=float(os.getenv(
+        "OLLAMA_TIMEOUT", ENV_FILE.get("OLLAMA_TIMEOUT", "120"))))
     parser.add_argument("--limit", type=int, help="Run only the first N questions")
     parser.add_argument("--output", type=Path, help="Output JSON path; defaults to evaluation/reports/")
     args = parser.parse_args()
@@ -240,7 +235,10 @@ def main() -> int:
             }
             try:
                 if mode == "rag":
-                    answer, sources, run_info = call_rag(args.app_url.rstrip("/"), qa["question"], args.timeout)
+                    answer, sources, run_info = call_rag(
+                        args.app_url.rstrip("/"), qa["question"], args.timeout,
+                        enable_tool_routing=args.enable_tool_routing,
+                    )
                 else:
                     answer, sources, run_info = call_baseline(
                         args.ollama_url.rstrip("/"), args.model, qa["question"], args.timeout, args.num_ctx
