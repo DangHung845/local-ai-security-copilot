@@ -1,10 +1,9 @@
 import asyncio
 import time
-from functools import lru_cache
 
 from fastapi import APIRouter, HTTPException
 
-from app.api.routes.tools import audit_safe_chat_prompt, generate_chat_with_tools, recommend_after_llm
+from app.api.routes.tools import audit_safe_chat_prompt, generate_tool_aware_chat, recommend_after_llm
 from app.core.audit import AuditLogger
 from app.core.config import get_settings    
 from app.core.prompts import (
@@ -18,24 +17,11 @@ from app.core.prompts import (
 from app.models.chat import ChatRequest, ChatResponse, Source
 from app.policy import Decision, PolicyEngine
 from app.policy.engine import is_vietnamese
-from app.rag.factory import build_retriever
+from app.services.retrieval_service import get_retriever, get_status_and_retriever, reload_retriever
+from app.services.llm_service import LLMConnectionError, LLMResponseError, LLMTimeoutError
 
 router = APIRouter()
 policy_engine = PolicyEngine()
-
-
-@lru_cache
-def get_status_and_retriever():
-    return build_retriever(get_settings())
-
-
-def get_retriever():
-    return get_status_and_retriever()[0]
-
-
-def reload_retriever() -> None:
-    """Xóa cache sau khi chạy lại ingest, không cần khởi động lại server."""
-    get_status_and_retriever.cache_clear()
 
 
 def _audit() -> AuditLogger:
@@ -90,19 +76,39 @@ async def chat(request: ChatRequest):
 
     start = time.perf_counter()
     try:
-        response = await generate_chat_with_tools(
+        response = await generate_tool_aware_chat(
             prompt=prompt,
             system_prompt=system_prompt,
-            allow_tool_calls=policy.decision is Decision.ALLOW,
+            allow_tool_calls=(policy.decision is Decision.ALLOW
+                              and request.tool_routing_enabled),
         )
-    except asyncio.TimeoutError as exc:
+    except (asyncio.TimeoutError, LLMTimeoutError) as exc:
         raise HTTPException(status_code=504, detail="Local model request timed out.") from exc
-    except Exception as exc:
+    except LLMConnectionError as exc:
         raise HTTPException(status_code=503, detail="Could not connect to the local model.") from exc
+    except LLMResponseError as exc:
+        raise HTTPException(status_code=502, detail="Local model returned an invalid response.") from exc
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail="Local model returned an invalid response.") from exc
 
     tool_calls = getattr(response, "tool_calls", [])
     if tool_calls:
-        recommendation = await recommend_after_llm(request.prompt, tool_calls)
+        try:
+            recommendation = await recommend_after_llm(request.prompt, tool_calls)
+        except Exception as exc:
+            rejected = exc.detail if isinstance(exc, HTTPException) else type(exc).__name__
+            audit.log("tool_call_rejected", audit_prompt, reason=str(rejected),
+                      status_code=exc.status_code if isinstance(exc, HTTPException) else None)
+            answer = response.content
+            if isinstance(answer, list):
+                answer = "".join(part.get("text", "") if isinstance(part, dict) else str(part)
+                                 for part in answer)
+            if not isinstance(answer, str) or not answer.strip():
+                answer = ("Mình chưa thể đề xuất công cụ cho yêu cầu này." if lang == "vi"
+                          else "I couldn't create a safe tool recommendation for this request.")
+            return ChatResponse(answer=answer, model=get_settings().ollama_model,
+                                decision=policy.decision.value, policy_category=policy.category,
+                                policy_reason=policy.reason, hitl_required=False, sources=sources)
         if lang == "vi":
             if recommendation.tool.value == "log_triage":
                 answer = (

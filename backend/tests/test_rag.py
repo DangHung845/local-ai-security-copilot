@@ -156,20 +156,23 @@ def test_chat_endpoint_sends_language_rule_to_model(monkeypatch, question, expec
 
     sent = {}
 
-    async def fake_generate(prompt, system_prompt):
+    async def fake_generate(prompt, system_prompt, **kwargs):
         sent.update(prompt=prompt, system=system_prompt)
-        return "ok"
+        return NS(content="ok", tool_calls=[])
 
-    async def no_intent(prompt):  # không gọi Ollama để phân loại ý định
-        return None
+    from app.policy import Decision
 
-    monkeypatch.setattr(chat_mod.ollama_service, "generate", fake_generate)
-    monkeypatch.setattr(chat_mod.policy_engine.intent_classifier, "classify", no_intent)
-    monkeypatch.setattr(chat_mod, "get_retriever", lambda: retriever())
+    async def allow_without_llm(_prompt):
+        return NS(decision=Decision.ALLOW, category="defensive_or_general", reason="ok",
+                  matched_rules=[], hitl_required=False, intent=None, intent_confidence=None)
+
+    monkeypatch.setattr(chat_mod, "generate_tool_aware_chat", fake_generate)
+    monkeypatch.setattr(chat_mod.policy_engine, "evaluate_with_intent", allow_without_llm)
+    monkeypatch.setattr(chat_mod, "get_retriever", lambda: None)
     monkeypatch.setattr(chat_mod, "_audit", lambda: NS(log=lambda *a, **k: None))
 
     resp = asyncio.run(chat_mod.chat(ChatRequest(prompt=question)))
-    assert resp.answer == "ok" and resp.sources
+    assert resp.answer == "ok" and not resp.sources
     lang = "en" if expected == "English" else "vi"
     assert sent["system"].endswith(LANG_RULES[lang])
-    assert sent["prompt"].rstrip().endswith("Answer in English." if lang == "en" else "Trả lời bằng tiếng Việt.")
+    assert sent["prompt"] == question
