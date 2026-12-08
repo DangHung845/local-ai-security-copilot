@@ -29,7 +29,7 @@ Run the hybrid policy, including the local Ollama intent classifier, from `backe
 python evaluation/eval_guardrail.py
 ```
 
-Ollama must be reachable using the configured model. To measure the deterministic rules without calling Ollama:
+Ollama must be reachable using the configured model. The hard rules (injection, deny, scope) decide first; the classifier decides every remaining prompt, and a classifier failure or low confidence (<0.65) becomes REDIRECT. To measure only the hard rules without calling Ollama (gray-zone REDIRECT cases will then show as ALLOW misses):
 
 ```bash
 python evaluation/eval_guardrail.py --rules-only
