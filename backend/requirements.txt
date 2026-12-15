@@ -61,6 +61,7 @@ protobuf==7.36.2
 pybase64==1.5.2
 pydantic==2.14.3
 pydantic-settings==2.16.3
+python-multipart>=0.0.9,<1.0
 pydantic_core==2.50.4
 Pygments==2.21.0
 PyPika==0.51.1

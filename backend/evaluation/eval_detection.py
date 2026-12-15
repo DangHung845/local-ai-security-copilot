@@ -13,56 +13,15 @@ import sys
 from datetime import datetime, timezone
 from pathlib import Path
 
-import pandas as pd
-from sklearn.compose import ColumnTransformer
-from sklearn.impute import SimpleImputer
-from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import average_precision_score, f1_score
 from sklearn.model_selection import train_test_split
-from sklearn.pipeline import Pipeline
-from sklearn.preprocessing import OneHotEncoder, StandardScaler
 
 BACKEND_DIR = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(BACKEND_DIR))
 
 from detection.cic_ids import load_cic_ids
+from detection.baseline import build_baseline
 from detection.unsw_nb15 import load_unsw_nb15
-
-
-def build_baseline(features: pd.DataFrame) -> Pipeline:
-    numeric = features.select_dtypes(include=["number", "bool"]).columns.tolist()
-    categorical = [column for column in features.columns if column not in numeric]
-    preprocess = ColumnTransformer(
-        [
-            (
-                "numeric",
-                Pipeline(
-                    [
-                        ("impute", SimpleImputer(strategy="median")),
-                        ("scale", StandardScaler()),
-                    ]
-                ),
-                numeric,
-            ),
-            (
-                "categorical",
-                Pipeline(
-                    [
-                        ("impute", SimpleImputer(strategy="most_frequent")),
-                        ("one_hot", OneHotEncoder(handle_unknown="ignore")),
-                    ]
-                ),
-                categorical,
-            ),
-        ],
-        remainder="drop",
-    )
-    return Pipeline(
-        [
-            ("preprocess", preprocess),
-            ("classifier", LogisticRegression(class_weight="balanced", max_iter=1000)),
-        ]
-    )
 
 
 def main() -> None:
@@ -75,7 +34,7 @@ def main() -> None:
     )
     source = parser.add_mutually_exclusive_group(required=True)
     source.add_argument("--data", type=Path, help="One labeled CSV; stratified 80/20 split")
-    source.add_argument("--train", type=Path, help="Labeled UNSW-NB15 training CSV")
+    source.add_argument("--train", type=Path, help="Labeled dataset training CSV")
     parser.add_argument("--test", type=Path, help="Test CSV; required with --train")
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--output", type=Path, help="Optional JSON report path")
