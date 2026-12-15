@@ -141,6 +141,7 @@ uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
 - Swagger: http://localhost:8000/docs
 - Chat: `POST http://localhost:8000/api/v1/chat`
 - Tool recommendation: `POST http://localhost:8000/api/v1/tools/recommend`
+- Detection upload: `POST http://localhost:8000/api/v1/detection/analyze`
 
 Kiểm tra:
 
@@ -223,6 +224,29 @@ curl -X POST http://localhost:8000/api/v1/chat \
 Cài thêm `langchain` và `langchain-ollama` trong `requirements.txt`. Ollama model phải hỗ trợ
 tool calling (ví dụ `qwen2.5:7b`); nếu model không trả về đúng một tool call được khai báo,
 API báo lỗi và không tạo yêu cầu chờ duyệt.
+
+## Detection API
+
+`POST /api/v1/detection/analyze` nối các loader UNSW-NB15, CIC-IDS và synthetic UEBA với
+baseline logistic regression trong backend. Gửi CSV có nhãn qua `multipart/form-data`; bỏ
+`test_file` để API tự chia stratified 80/20, hoặc gửi thêm test CSV có nhãn để chấm theo split
+riêng. Response gồm precision/recall/F1, PR-AUC (average precision), tỷ lệ tấn công và tối đa
+100 dòng bị gắn cờ kèm xác suất. File không được lưu lại sau request, nội dung không được ghi vào audit log.
+
+Ví dụ với synthetic UEBA:
+
+```bash
+cd backend
+python detection/generate_synthetic_ueba.py --output data/synthetic_ueba.csv --rows 5000
+curl -X POST http://localhost:8000/api/v1/detection/analyze \
+  -F 'dataset=synthetic_ueba' \
+  -F 'data_file=@data/synthetic_ueba.csv' \
+  -F 'seed=42' \
+  -F 'threshold=0.5'
+```
+
+Dataset phải là dữ liệu lab/benchmark được phép sử dụng. Endpoint giới hạn mỗi upload 256 MiB
+và mỗi CSV 250.000 dòng; cài dependencies mới bằng `pip install -r requirements.txt`.
 
 ## Cập nhật knowledge base
 
