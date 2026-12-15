@@ -1,7 +1,8 @@
-"""Evaluate a class-weighted logistic regression baseline on UNSW-NB15.
+"""Evaluate a class-weighted logistic regression baseline on detection data.
 
-Run from ``backend/``. PR-AUC is reported as average precision (AP), the
-standard summary of the non-interpolated precision-recall curve.
+Supports UNSW-NB15, CIC-IDS, and generated synthetic UEBA CSVs. PR-AUC is
+reported as average precision (AP), the standard summary of the
+non-interpolated precision-recall curve.
 """
 
 from __future__ import annotations
@@ -24,6 +25,7 @@ from sklearn.preprocessing import OneHotEncoder, StandardScaler
 BACKEND_DIR = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(BACKEND_DIR))
 
+from detection.cic_ids import load_cic_ids
 from detection.unsw_nb15 import load_unsw_nb15
 
 
@@ -65,6 +67,12 @@ def build_baseline(features: pd.DataFrame) -> Pipeline:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--dataset",
+        choices=("unsw_nb15", "cic_ids", "synthetic_ueba"),
+        default="unsw_nb15",
+        help="Dataset loader (default: unsw_nb15)",
+    )
     source = parser.add_mutually_exclusive_group(required=True)
     source.add_argument("--data", type=Path, help="One labeled CSV; stratified 80/20 split")
     source.add_argument("--train", type=Path, help="Labeled UNSW-NB15 training CSV")
@@ -78,14 +86,16 @@ def main() -> None:
         parser.error("--train requires --test; use --data for a single CSV")
 
     if args.data:
-        x_all, y_all, _, _ = load_unsw_nb15(args.data)
+        loader = load_unsw_nb15 if args.dataset == "unsw_nb15" else load_cic_ids
+        x_all, y_all, _, _ = loader(args.data)
         x_train, x_test, y_train, y_test = train_test_split(
             x_all, y_all, test_size=0.2, random_state=args.seed, stratify=y_all
         )
         source_label = str(args.data)
         split = f"stratified 80/20 split (seed={args.seed})"
     else:
-        x_train, y_train, x_test, y_test = load_unsw_nb15(args.train, args.test)
+        loader = load_unsw_nb15 if args.dataset == "unsw_nb15" else load_cic_ids
+        x_train, y_train, x_test, y_test = loader(args.train, args.test)
         source_label = f"train={args.train}, test={args.test}"
         split = "provided train/test files"
 
@@ -98,7 +108,7 @@ def main() -> None:
     predictions = (probabilities >= 0.5).astype("int8")
     report = {
         "created_at_utc": datetime.now(timezone.utc).isoformat(),
-        "dataset": "UNSW-NB15",
+        "dataset": {"unsw_nb15": "UNSW-NB15", "cic_ids": "CIC-IDS", "synthetic_ueba": "synthetic UEBA"}[args.dataset],
         "source": source_label,
         "split": split,
         "baseline": "class-weighted logistic regression",
