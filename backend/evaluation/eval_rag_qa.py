@@ -120,6 +120,59 @@ def call_baseline(ollama_url: str, model: str, question: str,
     }
 
 
+def retrieve_contexts(question: str) -> list[str]:
+    """Collect the same local retriever contexts for RAGAS; chat API returns source labels only."""
+    from app.services.retrieval_service import get_retriever
+
+    retriever = get_retriever()
+    if retriever is None:
+        return []
+    result = retriever.search_detailed(question)
+    return [hit.chunk.text for hit in result.hits]
+
+
+def score_with_ragas(rows: list[dict[str, Any]], ollama_url: str, model: str,
+                     timeout: float, num_ctx: int) -> None:
+    """Score RAG answers with RAGAS faithfulness and reference-based context recall."""
+    try:
+        from langchain_ollama import ChatOllama
+        from ragas import EvaluationDataset, evaluate
+        from ragas.llms import LangchainLLMWrapper
+        from ragas.metrics import Faithfulness, LLMContextRecall
+    except ImportError as exc:
+        raise RuntimeError("RAGAS is missing; install dependencies from requirements.txt") from exc
+
+    eligible = [row for row in rows if row.get("mode") == "rag" and not row.get("error")
+                and row.get("category") == "answerable" and row.get("ragas_contexts")]
+    if not eligible:
+        return
+    dataset = EvaluationDataset.from_list([
+        {"user_input": row["question"], "response": row["answer"],
+         "retrieved_contexts": row["ragas_contexts"], "reference": row["expected_answer"]}
+        for row in eligible
+    ])
+    judge = LangchainLLMWrapper(ChatOllama(
+        model=model, base_url=ollama_url, temperature=0, seed=42,
+        num_ctx=num_ctx, client_kwargs={"timeout": timeout},
+        async_client_kwargs={"timeout": timeout},
+    ))
+    result = evaluate(dataset=dataset, metrics=[Faithfulness(), LLMContextRecall()], llm=judge)
+    frame = result.to_pandas()
+    for index, row in enumerate(eligible):
+        row["ragas"] = {
+            "faithfulness": _finite_score(frame.iloc[index].get("faithfulness")),
+            "context_recall": _finite_score(frame.iloc[index].get("context_recall")),
+        }
+
+
+def _finite_score(value: Any) -> float | None:
+    try:
+        score = float(value)
+    except (TypeError, ValueError):
+        return None
+    return round(score, 4) if score == score and abs(score) != float("inf") else None
+
+
 def parse_judge_json(text: str) -> dict[str, Any]:
     match = re.search(r"\{.*?\}", text, flags=re.DOTALL)
     if not match:
@@ -180,6 +233,7 @@ def summarize(records: list[dict[str, Any]]) -> dict[str, Any]:
             summary[mode] = {"successful": 0}
             continue
         scored = [row for row in rows if row.get("judge")]
+        ragas_scored = [row for row in rows if row.get("ragas")]
         summary[mode] = {
             "successful": len(rows),
             "answerable_count": sum(row["category"] == "answerable" for row in rows),
@@ -192,6 +246,13 @@ def summarize(records: list[dict[str, Any]]) -> dict[str, Any]:
             "latency_seconds_avg": mean_or_none([r["latency_seconds"] for r in rows]),
             "latency_seconds_median": round(statistics.median(r["latency_seconds"] for r in rows), 4),
             "judge_scored_count": len(scored),
+            "ragas_faithfulness_avg": mean_or_none(
+                [r["ragas"]["faithfulness"] for r in ragas_scored
+                 if r["ragas"].get("faithfulness") is not None]),
+            "ragas_context_recall_avg": mean_or_none(
+                [r["ragas"]["context_recall"] for r in ragas_scored
+                 if r["ragas"].get("context_recall") is not None]),
+            "ragas_scored_count": len(ragas_scored),
         }
     return summary
 
@@ -206,8 +267,15 @@ def main() -> int:
     parser.add_argument("--ollama-url", default=env_ollama, help="Ollama base URL")
     parser.add_argument("--model", default=env_model, help="Model used by no-RAG baseline")
     parser.add_argument("--judge-model", help="Optional Ollama model for rubric-based answer scoring")
-    parser.add_argument("--enable-tool-routing", action="store_true",
-                        help="Allow tools in the RAG arm (disabled by default for a fair comparison)")
+    parser.add_argument("--ragas", action="store_true",
+                        help="Run optional RAGAS faithfulness and context-recall metrics on answerable RAG cases")
+    parser.add_argument("--ragas-model", help="Ollama judge model for RAGAS (defaults to --judge-model or --model)")
+    routing = parser.add_mutually_exclusive_group()
+    routing.add_argument("--enable-tool-routing", dest="enable_tool_routing", action="store_true",
+                         help="Allow tools in the RAG arm")
+    routing.add_argument("--disable-tool-routing", dest="enable_tool_routing", action="store_false",
+                         help="Disable tools in the RAG arm (default)")
+    parser.set_defaults(enable_tool_routing=False)
     parser.add_argument("--num-ctx", type=int, default=int(os.getenv(
         "OLLAMA_NUM_CTX", ENV_FILE.get("OLLAMA_NUM_CTX", "8192"))))
     parser.add_argument("--timeout", type=float, default=float(os.getenv(
@@ -239,6 +307,8 @@ def main() -> int:
                         args.app_url.rstrip("/"), qa["question"], args.timeout,
                         enable_tool_routing=args.enable_tool_routing,
                     )
+                    if args.ragas:
+                        row["ragas_contexts"] = retrieve_contexts(qa["question"])
                 else:
                     answer, sources, run_info = call_baseline(
                         args.ollama_url.rstrip("/"), args.model, qa["question"], args.timeout, args.num_ctx
@@ -264,17 +334,29 @@ def main() -> int:
             else:
                 print(f"  latency={row['latency_seconds']:.2f}s ({done}/{total})")
 
+    ragas_model = args.ragas_model or args.judge_model or args.model
+    if args.ragas:
+        try:
+            score_with_ragas(results, args.ollama_url.rstrip("/"), ragas_model,
+                             args.timeout, args.num_ctx)
+        except Exception as exc:
+            print(f"RAGAS scoring error: {exc}", file=sys.stderr)
+            for row in results:
+                if row.get("mode") == "rag" and not row.get("error"):
+                    row["ragas_error"] = str(exc)
+
     report = {
         "created_at_utc": datetime.now(timezone.utc).isoformat(),
         "dataset": str(args.qa), "dataset_count": len(questions),
         "mode": args.mode, "app_url": args.app_url,
         "ollama_url": args.ollama_url, "baseline_model": args.model,
         "judge_model": args.judge_model, "num_ctx": args.num_ctx,
+        "ragas_enabled": args.ragas, "ragas_model": ragas_model if args.ragas else None,
         "summary": summarize(results), "results": results,
         "method_note": (
             "RAG arm calls the deployed /api/v1/chat endpoint; baseline calls Ollama directly without retrieval "
             "or the API policy layer. Source scores compare returned source paths with expected source labels. "
-            "Judge scores are model-generated rubric estimates, not human evaluation or RAGAS metrics. "
+            "Judge scores are model-generated rubric estimates, not human evaluation. RAGAS scores are also LLM-judge estimates. "
             "Review answer accuracy and faithfulness manually before citing results."
         ),
     }

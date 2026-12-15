@@ -67,6 +67,7 @@ pytest==9.2.0
 python-dateutil==4.0.0
 python-dotenv==1.2.4
 PyYAML==6.0.3
+ragas==0.4.4
 referencing==0.37.0
 requests==2.34.2
 requests-oauthlib==2.0.0
