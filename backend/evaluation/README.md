@@ -15,6 +15,34 @@ The app should be running with RAG enabled and its configured Ollama model avail
 
 The script reports latency and whether API-returned source paths match expected source labels. It stores each answer with blank `human_review` fields so answer accuracy and faithfulness can be reviewed manually. Optional judge scores are estimates, not human evaluation or RAGAS results. The baseline calls Ollama directly without retrieval or the API policy layer; keep model, generation settings, and environment fixed when comparing. This evaluates the RAG question-answering axis in the proposal, not the separate detection or guardrail experiments.
 
+### Optional external API comparison
+
+`app/services/external_llm_adapter.py` defines a provider-neutral adapter interface and a generic
+implementation for chat-completions-compatible HTTP APIs. No API vendor is selected by the project.
+Set the endpoint, model name, and (if required) key in `backend/.env`, or pass endpoint/model on the
+CLI. The key is read from an environment variable and is never accepted as a command-line value or
+written to the evaluation report. A provider with a different protocol can be added later by
+implementing the same `LLMAdapter` interface.
+
+Run a local baseline and external API head-to-head:
+
+```bash
+python evaluation/eval_rag_qa.py --mode compare --limit 5
+```
+
+Or include the external arm alongside the normal RAG and local baseline arms:
+
+```bash
+python evaluation/eval_rag_qa.py --mode both --external-api --limit 5
+```
+
+`--external-chat-path` overrides the default `chat/completions` suffix. The configured base URL
+can be the service root, its API prefix (for example an endpoint-specific `/v1` prefix), or the
+full chat-completions URL. `--external-api-key-env` selects the environment variable name; by
+default it reads `EXTERNAL_API_KEY`. Use only an endpoint and model that you have authorization to
+access. Compare latency and human-reviewed answer quality; the script does not estimate provider
+cost because pricing depends on the selected service and model.
+
 Run only the RAG arm for RAGAS scoring (RAGAS does not score the no-retrieval baseline). Install the standard dependencies from `backend/requirements.txt` first:
 
 ```bash

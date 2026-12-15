@@ -1,4 +1,4 @@
-"""Benchmark the gold RAG QA set against the app and a no-retrieval baseline.
+"""Benchmark the gold RAG QA set against local and optional external baselines.
 
 Run from backend/: python evaluation/eval_rag_qa.py --mode both
 The optional Ollama judge is a screening aid; use human review for thesis results.
@@ -116,7 +116,45 @@ def call_baseline(ollama_url: str, model: str, question: str,
                                         question, BASE_SYSTEM_PROMPT + LANG_RULES[lang]))
     elapsed = time.perf_counter() - start
     return answer, [], {
-        "latency_seconds": round(elapsed, 4), "model": model,
+        "latency_seconds": round(elapsed, 4), "model": model, "backend": "ollama",
+    }
+
+
+def call_external_baseline(
+    base_url: str,
+    model: str,
+    question: str,
+    timeout: float,
+    *,
+    api_key: str | None = None,
+    chat_completions_path: str = "chat/completions",
+) -> tuple[str, list[dict[str, Any]], dict[str, Any]]:
+    """Call the provider-neutral chat-completions adapter for one QA item."""
+    import asyncio
+
+    from app.core.prompts import BASE_SYSTEM_PROMPT, LANG_RULES
+    from app.policy.engine import is_vietnamese
+    from app.services.external_llm_adapter import ExternalAPIConfig, ExternalLLMAdapter
+
+    lang = "vi" if is_vietnamese(question) else "en"
+    adapter = ExternalLLMAdapter(
+        ExternalAPIConfig(
+            base_url=base_url,
+            model=model,
+            api_key=api_key,
+            timeout=timeout,
+            chat_completions_path=chat_completions_path,
+        )
+    )
+    start = time.perf_counter()
+    answer = asyncio.run(
+        adapter.generate(question, BASE_SYSTEM_PROMPT + LANG_RULES[lang])
+    )
+    elapsed = time.perf_counter() - start
+    return answer, [], {
+        "latency_seconds": round(elapsed, 4),
+        "model": model,
+        "backend": "external_chat_completions",
     }
 
 
@@ -262,10 +300,38 @@ def main() -> int:
     env_ollama = os.getenv("OLLAMA_BASE_URL", ENV_FILE.get("OLLAMA_BASE_URL", "http://localhost:11434"))
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--qa", type=Path, default=DEFAULT_QA, help="Gold JSONL dataset")
-    parser.add_argument("--mode", choices=("rag", "baseline", "both"), default="both")
+    parser.add_argument(
+        "--mode", choices=("rag", "baseline", "external", "compare", "both"), default="both"
+    )
     parser.add_argument("--app-url", default="http://127.0.0.1:8000", help="FastAPI base URL")
     parser.add_argument("--ollama-url", default=env_ollama, help="Ollama base URL")
     parser.add_argument("--model", default=env_model, help="Model used by no-RAG baseline")
+    parser.add_argument(
+        "--external-api", action="store_true",
+        help="Add an external API arm alongside the selected RAG/local baseline arms",
+    )
+    parser.add_argument(
+        "--external-base-url",
+        default=os.getenv("EXTERNAL_API_BASE_URL", ENV_FILE.get("EXTERNAL_API_BASE_URL", "")),
+        help="Base URL for an external chat-completions-compatible API",
+    )
+    parser.add_argument(
+        "--external-model",
+        default=os.getenv("EXTERNAL_API_MODEL", ENV_FILE.get("EXTERNAL_API_MODEL", "")),
+        help="Model name accepted by that external endpoint",
+    )
+    parser.add_argument(
+        "--external-api-key-env", default="EXTERNAL_API_KEY",
+        help="Environment variable name holding the API key; the key is never a CLI argument",
+    )
+    parser.add_argument(
+        "--external-chat-path",
+        default=os.getenv(
+            "EXTERNAL_API_CHAT_COMPLETIONS_PATH",
+            ENV_FILE.get("EXTERNAL_API_CHAT_COMPLETIONS_PATH", "chat/completions"),
+        ),
+        help="Path appended to the external base URL (default: chat/completions)",
+    )
     parser.add_argument("--judge-model", help="Optional Ollama model for rubric-based answer scoring")
     parser.add_argument("--ragas", action="store_true",
                         help="Run optional RAGAS faithfulness and context-recall metrics on answerable RAG cases")
@@ -284,13 +350,24 @@ def main() -> int:
     parser.add_argument("--output", type=Path, help="Output JSON path; defaults to evaluation/reports/")
     args = parser.parse_args()
 
+    external_requested = args.mode in {"external", "compare"} or args.external_api
+    if external_requested and not (args.external_base_url and args.external_model):
+        parser.error("external API mode requires --external-base-url and --external-model")
+    if args.mode == "compare":
+        modes = ["baseline", "external"]
+    elif args.mode == "external":
+        modes = ["external"]
+    elif args.mode == "both":
+        modes = ["rag", "baseline"] + (["external"] if args.external_api else [])
+    else:
+        modes = [args.mode] + (["external"] if args.external_api else [])
+
     try:
         questions = load_questions(args.qa, args.limit)
     except (OSError, ValueError) as exc:
         print(f"Dataset error: {exc}", file=sys.stderr)
         return 2
 
-    modes = ["rag", "baseline"] if args.mode == "both" else [args.mode]
     results: list[dict[str, Any]] = []
     total = len(questions) * len(modes)
     for index, qa in enumerate(questions, 1):
@@ -309,9 +386,22 @@ def main() -> int:
                     )
                     if args.ragas:
                         row["ragas_contexts"] = retrieve_contexts(qa["question"])
-                else:
+                elif mode == "baseline":
                     answer, sources, run_info = call_baseline(
                         args.ollama_url.rstrip("/"), args.model, qa["question"], args.timeout, args.num_ctx
+                    )
+                else:
+                    api_key = os.getenv(
+                        args.external_api_key_env,
+                        ENV_FILE.get(args.external_api_key_env, ""),
+                    ) or None
+                    answer, sources, run_info = call_external_baseline(
+                        args.external_base_url,
+                        args.external_model,
+                        qa["question"],
+                        args.timeout,
+                        api_key=api_key,
+                        chat_completions_path=args.external_chat_path,
                     )
                 row.update(run_info)
                 row["answer"] = answer
@@ -350,12 +440,17 @@ def main() -> int:
         "dataset": str(args.qa), "dataset_count": len(questions),
         "mode": args.mode, "app_url": args.app_url,
         "ollama_url": args.ollama_url, "baseline_model": args.model,
+        "external_api_enabled": external_requested,
+        "external_api_protocol": "chat_completions" if external_requested else None,
+        "external_api_model": args.external_model if external_requested else None,
+        "external_api_key_env": args.external_api_key_env if external_requested else None,
         "judge_model": args.judge_model, "num_ctx": args.num_ctx,
         "ragas_enabled": args.ragas, "ragas_model": ragas_model if args.ragas else None,
         "summary": summarize(results), "results": results,
         "method_note": (
             "RAG arm calls the deployed /api/v1/chat endpoint; baseline calls Ollama directly without retrieval "
-            "or the API policy layer. Source scores compare returned source paths with expected source labels. "
+            "or the API policy layer; external arm uses the configurable chat-completions-compatible adapter. "
+            "Source scores compare returned source paths with expected source labels. "
             "Judge scores are model-generated rubric estimates, not human evaluation. RAGAS scores are also LLM-judge estimates. "
             "Review answer accuracy and faithfulness manually before citing results."
         ),
