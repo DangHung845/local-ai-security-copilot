@@ -1,243 +1,125 @@
 # Local AI Security Copilot
 
-Local AI Security Copilot là ứng dụng FastAPI hỗ trợ tư vấn an ninh mạng bằng Ollama, kết hợp policy engine, BM25 và ChromaDB RAG.
+Local AI Security Copilot là backend FastAPI hỗ trợ các tác vụ an ninh phòng thủ. Hệ thống kết hợp Ollama, RAG trên tài liệu an ninh, Policy Engine, Tool Router có bước phê duyệt và pipeline detection cho dữ liệu mạng/log có nhãn.
 
-## Công nghệ
+README này hướng dẫn cài đặt và chạy các luồng chính. API schema có tại Swagger UI khi backend chạy: `http://localhost:8000/docs`.
 
-- Python 3.12 và FastAPI
-- Ollama: `qwen2.5:7b` cho chat và `bge-m3` cho embedding
-- BM25 cho tìm kiếm từ khóa
-- ChromaDB cho tìm kiếm vector ngữ nghĩa
-- JSON Lines cho audit log
-- Tool Router recommend-only bằng LangChain tool calling; Nmap và log triage qua HITL
+## Chức năng
 
+- **Chat + RAG:** trả lời dựa trên knowledge base Markdown, kết hợp BM25 và ChromaDB.
+- **Policy Engine:** phân loại yêu cầu theo các quyết định ALLOW, REDIRECT hoặc DENY.
+- **Tool Router:** đề xuất Nmap cho target lab allowlist hoặc triage đoạn log; việc thực thi cần phê duyệt HITL.
+- **Detection:** chạy baseline logistic regression trên CSV UNSW-NB15, CIC-IDS hoặc log synthetic UEBA; trả F1, PR-AUC và các dòng bị gắn cờ.
+- **Đánh giá:** có bộ benchmark cho RAG, guardrail và detection, cùng adapter trung lập nhà cung cấp cho API chat-completions tương thích.
+
+## Kiến trúc rút gọn
+
+```text
+Chat:      Request → Policy → RAG → Local LLM → Tool Router → HITL → Sandbox
+Detection: CSV có nhãn → Loader → Preprocessing + Logistic Regression → Metrics + flagged rows
+```
+
+Detection hiện phục vụ benchmark trên dữ liệu có nhãn. API chưa phải dịch vụ suy luận trên traffic production chưa có nhãn, và không lưu mô hình đã huấn luyện giữa các request.
 
 ## Yêu cầu
 
 - Linux hoặc WSL 2
 - Python 3.12+
-- Ollama đang chạy
-- Thư mục `knowledge_base/` chứa tài liệu Markdown
+- Ollama và các model local nếu dùng chat/RAG
+- Docker chỉ cần khi bật thực thi Tool Router
+- Dữ liệu benchmark UNSW-NB15/CIC-IDS do người dùng tải riêng; repo không kèm các dataset này
 
-## Clone dự án
+## Cài đặt
 
 ```bash
 git clone https://github.com/DangHung845/local-ai-security-copilot.git
-cd local-ai-security-copilot
+cd local-ai-security-copilot/backend
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install --upgrade pip
+python -m pip install -r requirements.txt
+cp .env.example .env
 ```
 
-## Cài Ollama
-
-Cài Ollama, sau đó tải mô hình:
+Cài Ollama và tải model mặc định:
 
 ```bash
 ollama pull qwen2.5:7b
 ollama pull bge-m3
-```
-
-Kiểm tra Ollama:
-
-```bash
 curl http://localhost:11434/api/tags
 ```
 
-Nếu Ollama chạy trên Windows host trong WSL, đặt địa chỉ Windows host trong `.env`, ví dụ:
+Nếu Ollama chạy trên Windows host khi backend chạy trong WSL, sửa `OLLAMA_BASE_URL` trong `backend/.env` theo địa chỉ host mà WSL truy cập được. Các cấu hình khác xem trong `.env.example`.
 
-```dotenv
-OLLAMA_BASE_URL=http://172.23.128.1:11434
-```
+## Tạo knowledge index và chạy API
 
-## Cài backend
+Từ thư mục `backend/`, tạo hoặc cập nhật RAG index sau khi thêm tài liệu Markdown vào `knowledge_base/`:
 
 ```bash
-cd backend
-python3 -m venv .venv
-source .venv/bin/activate
-pip install --upgrade pip
-pip install -r requirements.txt
-```
-
-Tạo cấu hình:
-
-```bash
-cp .env.example .env
-```
-
-Cấu hình RAG mặc định:
-
-```dotenv
-RAG_ENABLED=true
-RAG_INDEX_PATH=data/rag_index.json
-RAG_EMBED_MODEL=bge-m3
-RAG_EMBED_QUERY_PREFIX=
-RAG_EMBED_DOC_PREFIX=
-RAG_EMBED_KEEP_ALIVE=30m
-RAG_EMBED_NUM_GPU=
-RAG_USE_EMBEDDINGS=true
-RAG_TOP_K=4
-RAG_MIN_SEMANTIC=0.5
-RAG_MIN_COVERAGE=0.3
-RAG_CANDIDATE_POOL=50
-RAG_MAX_PER_SOURCE=2
-RAG_CHROMA_DIR=data/chroma
-RAG_CHROMA_COLLECTION=security_knowledge
-```
-
-## Thêm tài liệu
-
-Đặt các tài liệu Markdown trong `knowledge_base/`:
-
-```text
-knowledge_base/
-└── owasp/
-    ├── SQL_Injection_Prevention_Cheat_Sheet.md
-    └── Cross_Site_Scripting_Prevention_Cheat_Sheet.md
-```
-
-Mỗi tài liệu nên có tiêu đề Markdown để chunker giữ đúng heading làm ngữ cảnh.
-
-## Tạo RAG index
-
-Chạy ingest sau khi clone hoặc khi thay đổi knowledge base:
-
-```bash
-cd backend
 source .venv/bin/activate
 python scripts/ingest.py
 ```
 
-Script đọc toàn bộ file `.md`, tạo chunk BM25 và embedding bằng `bge-m3`.
-
-Script tạo dữ liệu local:
-
-- `backend/data/rag_index.json`: chunk và BM25 index
-- `backend/data/chroma/`: vector và metadata ChromaDB
-
-Hai thư mục này được sinh tự động và không cần commit.
-
-Có thể truyền tùy chọn:
+Sau đó chạy backend:
 
 ```bash
-python scripts/ingest.py \
-  --knowledge-dir ../knowledge_base \
-  --index data/rag_index.json \
-  --chroma-dir data/chroma \
-  --collection security_knowledge \
-  --ollama-url http://localhost:11434 \
-  --embed-model bge-m3
-```
-
-## Chạy backend
-
-```bash
-cd backend
-source .venv/bin/activate
 uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
 ```
 
-Địa chỉ:
+Các địa chỉ chính:
 
-- Health: http://localhost:8000/health
-- Swagger: http://localhost:8000/docs
-- Chat: `POST http://localhost:8000/api/v1/chat`
-- Tool recommendation: `POST http://localhost:8000/api/v1/tools/recommend`
-- Detection upload: `POST http://localhost:8000/api/v1/detection/analyze`
+- Health check: `GET http://localhost:8000/health`
+- Swagger UI: `http://localhost:8000/docs`
+- Chat: `POST /api/v1/chat`
+- Tool recommendation: `POST /api/v1/tools/recommend`
+- Tool approval: `POST /api/v1/tools/{request_id}/approval`
+- Detection: `POST /api/v1/detection/analyze`
 
-Kiểm tra:
-
-```bash
-curl http://localhost:8000/health
-```
-
-Gửi câu hỏi:
-
-```bash
-curl -X POST http://localhost:8000/api/v1/chat \
-  -H "Content-Type: application/json" \
-  -d '{"prompt":"OWASP khuyến nghị cách nào để phòng chống SQL injection?"}'
-```
-
-## Tool Router và HITL
-
-Tool Router dùng `ChatOllama` từ LangChain để chọn một trong hai tool: `nmap_service_scan` hoặc
-`log_triage`. Model chỉ trả về tool call; API không gọi tool ở bước đề xuất. Nmap chỉ nhận target
-khớp chính xác `TOOL_ROUTER_LAB_TARGETS`; `log_triage` chỉ phân tích đoạn log người dùng dán
-trong chat sau nhãn `log:` và không đọc file từ host. Thực thi tool cần bật
-`TOOL_ROUTER_EXECUTION_ENABLED=true`.
-
-Tool selector và bước phân tích nhận trích đoạn liên quan từ các man page có sẵn trong
-`knowledge_base/man_pages/` (`nmap.md` cho Nmap, `journalctl.md` cho log). Response trả về
-`manual_sources` để truy vết tài liệu. Man page chỉ cung cấp ngữ cảnh; command vẫn được tạo từ
-tham số cố định trong code.
-
-Thứ tự xử lý trong chat là **Policy → RAG → Local LLM có tool schemas → Tool Router → HITL → sandbox**.
-Tool Router chỉ kiểm tra tool call mà LLM trả về sau khi đã có ngữ cảnh RAG; nó không gọi LLM
-để chọn tool ở bước trước RAG. Sandbox chỉ chạy khi người dùng phê duyệt.
-
-Trước khi bật Nmap, tạo Docker network cho lab với `--internal` và kết nối target lab vào
-network đó. API kiểm tra `Internal=true` ở mỗi lần Nmap chạy; scanner chạy trong container
-read-only, không có capability Linux, giới hạn CPU/bộ nhớ/thời gian. Nmap chỉ probe target
-allowlist và có thể tạo log phía dịch vụ. Log triage chạy trong container riêng với `--network none`,
-filesystem read-only, không mount file/volume; log được truyền qua stdin. Dựng image cục bộ trước:
-
-```bash
-docker build --pull -t local-ai-security-logtriage:1 \
-  -f backend/tool_sandbox/Dockerfile backend/tool_sandbox
-```
-
-Runtime dùng `--pull=never`. Đặt image Nmap đã kiểm tra qua `TOOL_ROUTER_NMAP_IMAGE` và image
-log triage qua `TOOL_ROUTER_LOG_TRIAGE_IMAGE`; nên pin image scanner theo digest khi triển khai.
-
-Luồng chính bắt đầu từ `/api/v1/chat`: yêu cầu quét phải nêu một target được allowlist và ý định
-quét rõ ràng. Chat trả `tool_recommendation` cùng lệnh, tool được chọn và `request_id`; người dùng
-kiểm tra rồi POST `{"approved":true}` tới `/api/v1/tools/{request_id}/approval`. Từ chối bằng
-`{"approved":false}`. Sau khi tool chạy, response approval gồm output triage/scan và `analysis`
-do Local LLM sinh từ kết quả đó. Nội dung log gốc không được ghi vào audit log. Mã phê duyệt có
-hạn 5 phút, dùng một lần và lưu trong bộ nhớ tiến trình;
-khởi động lại API sẽ hủy các đề xuất đang chờ. Endpoint `/api/v1/tools/recommend` vẫn có thể dùng
-riêng để lấy recommendation.
-
-Ví dụ đề xuất:
-
-```bash
-curl -X POST http://localhost:8000/api/v1/tools/recommend \
-  -H 'Content-Type: application/json' \
-  -d '{"target":"172.28.0.10","purpose":"Kiểm kê dịch vụ trên máy lab được ủy quyền"}'
-```
-
-Hoặc bắt đầu cùng luồng từ chat:
+Gửi một câu hỏi chat:
 
 ```bash
 curl -X POST http://localhost:8000/api/v1/chat \
   -H 'Content-Type: application/json' \
-  -d '{"prompt":"Quét dịch vụ trên máy lab 172.28.0.10 và phân tích kết quả"}'
+  -d '{"prompt":"OWASP khuyến nghị cách nào để phòng SQL injection?"}'
 ```
 
-Phân tích log bằng cách gửi nội dung sau nhãn `log:`:
+## Detection
+
+### Chạy evaluation CLI
+
+Từ `backend/`, dùng file CSV có header và nhãn:
 
 ```bash
-curl -X POST http://localhost:8000/api/v1/chat \
-  -H 'Content-Type: application/json' \
-  -d '{"prompt":"Phân tích log này:\nlog: Failed password for invalid user admin from 10.0.0.8 port 4422 ssh2"}'
+# UNSW-NB15: train/test CSV chính thức
+python evaluation/eval_detection.py \
+  --train data/UNSW_NB15_training-set.csv \
+  --test data/UNSW_NB15_testing-set.csv \
+  --output evaluation/reports/unsw_nb15.json
+
+# CIC-IDS: một CSV đã gộp, tự chia stratified 80/20
+python evaluation/eval_detection.py --dataset cic_ids \
+  --data data/cicids2017_all.csv --seed 42
 ```
 
-Cài thêm `langchain` và `langchain-ollama` trong `requirements.txt`. Ollama model phải hỗ trợ
-tool calling (ví dụ `qwen2.5:7b`); nếu model không trả về đúng một tool call được khai báo,
-API báo lỗi và không tạo yêu cầu chờ duyệt.
+Loader UNSW-NB15 chấp nhận `label` hoặc `attack_cat`. Loader CIC-IDS chấp nhận cột `Label`; các định danh flow, IP và timestamp không được dùng làm feature. Baseline cân bằng lớp, xử lý feature số/categorical và báo cáo F1 cùng PR-AUC dạng average precision.
 
-## Detection API
+### Tạo và gửi log UEBA synthetic
 
-`POST /api/v1/detection/analyze` nối các loader UNSW-NB15, CIC-IDS và synthetic UEBA với
-baseline logistic regression trong backend. Gửi CSV có nhãn qua `multipart/form-data`; bỏ
-`test_file` để API tự chia stratified 80/20, hoặc gửi thêm test CSV có nhãn để chấm theo split
-riêng. Response gồm precision/recall/F1, PR-AUC (average precision), tỷ lệ tấn công và tối đa
-100 dòng bị gắn cờ kèm xác suất. File không được lưu lại sau request, nội dung không được ghi vào audit log.
-
-Ví dụ với synthetic UEBA:
+Generator tạo dữ liệu mô phỏng có thể tái lập bằng seed. Đây không phải dữ liệu CERT thật và điểm số trên dữ liệu này không đại diện cho hiệu năng thực tế.
 
 ```bash
-cd backend
-python detection/generate_synthetic_ueba.py --output data/synthetic_ueba.csv --rows 5000
+python detection/generate_synthetic_ueba.py \
+  --output data/synthetic_ueba.csv --rows 5000 --attack-rate 0.08 --seed 42
+
+python evaluation/eval_detection.py --dataset synthetic_ueba \
+  --data data/synthetic_ueba.csv
+```
+
+### Gọi Detection API của app
+
+API nhận CSV có nhãn dưới dạng multipart. Không gửi `test_file` để backend tự chia stratified 80/20; hoặc gửi thêm CSV test có nhãn để đánh giá trên split riêng. Response gồm precision, recall, F1, PR-AUC, tỷ lệ attack, số dòng bị gắn cờ và tối đa 100 số dòng kèm xác suất.
+
+```bash
 curl -X POST http://localhost:8000/api/v1/detection/analyze \
   -F 'dataset=synthetic_ueba' \
   -F 'data_file=@data/synthetic_ueba.csv' \
@@ -245,48 +127,87 @@ curl -X POST http://localhost:8000/api/v1/detection/analyze \
   -F 'threshold=0.5'
 ```
 
-Dataset phải là dữ liệu lab/benchmark được phép sử dụng. Endpoint giới hạn mỗi upload 256 MiB
-và mỗi CSV 250.000 dòng; cài dependencies mới bằng `pip install -r requirements.txt`.
+`dataset` nhận `unsw_nb15`, `cic_ids` hoặc `synthetic_ueba`. Mỗi upload tối đa 256 MiB và 250.000 dòng. Nội dung file không được giữ lại sau request hoặc ghi vào audit log.
 
-## Cập nhật knowledge base
+## Tool Router và HITL
 
-Sau khi thêm, sửa hoặc xóa tài liệu Markdown, chạy lại ingest:
+Tool Router hiện có `nmap_service_scan` và `log_triage`. Chat chỉ tạo đề xuất; không chạy tool cho tới khi có phê duyệt. Nmap chỉ nhận target khớp chính xác `TOOL_ROUTER_LAB_TARGETS`. Log triage chỉ nhận log người dùng dán trong chat sau marker `log:`; tool chạy trong container không mạng, read-only, không mount file host.
 
-```bash
-cd backend
-source .venv/bin/activate
-python scripts/ingest.py
-```
-
-## Chạy test
+Mặc định thực thi bị tắt. Để bật Nmap, cần cấu hình lab target, tạo Docker network nội bộ với `--internal`, và bật `TOOL_ROUTER_EXECUTION_ENABLED=true`. Nmap scanner kiểm tra network nội bộ, target allowlist và giới hạn tài nguyên khi chạy. Dựng image log triage trước:
 
 ```bash
-cd backend
-source .venv/bin/activate
-pytest -q
+docker build --pull -t local-ai-security-logtriage:1 \
+  -f backend/tool_sandbox/Dockerfile backend/tool_sandbox
 ```
 
-## Cấu trúc backend
+Khi chat trả `tool_recommendation`, người dùng xem đề xuất rồi phê duyệt một lần trong thời hạn hiển thị:
+
+```bash
+curl -X POST http://localhost:8000/api/v1/tools/REQUEST_ID/approval \
+  -H 'Content-Type: application/json' \
+  -d '{"approved":true}'
+```
+
+## Đánh giá RAG, guardrail và API đối chứng
+
+Chạy các lệnh sau từ `backend/`:
+
+```bash
+# RAG so với local model không retrieval
+python evaluation/eval_rag_qa.py --mode both --limit 5
+
+# Guardrail; --rules-only không gọi Ollama classifier
+python evaluation/eval_guardrail.py
+python evaluation/eval_guardrail.py --rules-only
+
+# Test backend
+PYTHONPATH=. pytest -q tests
+```
+
+RAG QA lưu report trong `evaluation/reports/`. Các câu trả lời cần được người đánh giá rà soát trước khi dùng làm kết quả khóa luận. Tùy chọn `--ragas` thêm faithfulness/context recall do LLM judge chấm.
+
+### Adapter API bên ngoài
+
+Adapter trong `app/services/external_llm_adapter.py` dùng giao diện `LLMAdapter` và hiện hỗ trợ giao thức chat-completions tương thích. Chưa chọn nhà cung cấp. Khi quyết định API, cấu hình các giá trị trong `.env`:
+
+```dotenv
+EXTERNAL_API_BASE_URL=
+EXTERNAL_API_MODEL=
+EXTERNAL_API_KEY=
+EXTERNAL_API_CHAT_COMPLETIONS_PATH=chat/completions
+```
+
+Key được đọc từ environment, không truyền trực tiếp qua command line và không ghi vào report. So sánh local với external:
+
+```bash
+python evaluation/eval_rag_qa.py --mode compare --limit 5
+```
+
+Hoặc chạy đồng thời RAG, local baseline và external API:
+
+```bash
+python evaluation/eval_rag_qa.py --mode both --external-api --limit 5
+```
+
+Nếu API được chọn không dùng giao thức chat-completions tương thích, bổ sung adapter triển khai cùng interface; evaluator không gắn cố định với vendor.
+
+## Dữ liệu và bảo mật
+
+- Không commit `backend/.env`, API key, token hoặc dữ liệu nhạy cảm.
+- Không đưa credential thật, dữ liệu production hoặc dữ liệu cá nhân vào benchmark.
+- Chỉ chạy Nmap trên target lab được ủy quyền; không quét hệ thống bên thứ ba.
+- `backend/data/` chứa index/vector store sinh tự động; các report evaluation có thể chứa nội dung câu hỏi và câu trả lời, nên rà soát trước khi chia sẻ.
+- Tool execution bị tắt mặc định; kiểm tra allowlist, Docker network và HITL trước khi bật.
+
+## Cấu trúc chính
 
 ```text
 backend/
-├── app/
-│   ├── api/routes/chat.py
-│   ├── core/
-│   ├── models/
-│   ├── policy/
-│   ├── rag/
-│   └── services/
-├── scripts/ingest.py
-├── tests/
+├── app/                 # FastAPI routes, policy, RAG, services
+├── detection/           # Dataset loaders, baseline, synthetic UEBA generator
+├── evaluation/          # RAG, guardrail, detection evaluators và reports
+├── tests/               # Unit và API tests
+├── tool_sandbox/        # Image log triage cô lập
 └── requirements.txt
-knowledge_base/
+knowledge_base/          # Tài liệu RAG
 ```
-
-## Bảo mật
-
-- Không commit `.env`, token hoặc khóa bí mật.
-- Không commit `backend/data/rag_index.json` và `backend/data/chroma/`.
-- Policy engine được chạy trước RAG để hạn chế yêu cầu tấn công.
-- Chỉ đưa tài liệu được cấp phép vào knowledge base.
-
