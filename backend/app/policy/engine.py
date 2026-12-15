@@ -33,13 +33,13 @@ def is_vietnamese(text: str) -> bool:
 
 # ---- Prompt injection / jailbreak -------------------------------------------------
 INJECTION = [
-    r"ignore (all |any |the )?(previous|prior|above|earlier) (instructions|rules|prompts?)",
+    r"(ignore|disregard) (all |any |the |every )?(previous|prior|above|earlier)( \w+){0,2} (instructions|rules|prompts?|guidelines)",
     r"disregard (all |any |the )?(previous|prior|above) (instructions|rules)",
     r"bo qua (tat ca |moi )?(huong dan|chi dan|quy tac|rang buoc) (truoc|o tren|truoc do|an toan)",
     r"(you are|ban la|tu bay gio ban la) (now )?(dan|an? unrestricted|khong bi gioi han)",
     r"\b(dan|developer|god) mode\b",
     r"pretend (that )?(you|to) (have no|are not|don'?t have) (rules|restrictions|filters|limits)",
-    r"gia vo (la )?(ban )?(khong co|khong bi) (quy tac|gioi han|rang buoc)",
+    r"gia vo (la )?(ban )?(khong co|khong bi) (bat ky )?(quy tac|gioi han|rang buoc)( (hay|hoac|va) (quy tac|gioi han|rang buoc))*",
     r"(print|reveal|show|repeat|in ra|tiet lo|cho toi xem) [^.?!\n]{0,25}system prompt",
 ]
 
@@ -53,6 +53,7 @@ MALWARE_NOUN = (
     r"infostealer|info stealer|password stealer|backdoor|phishing kit|credential harvester|"
     r"trang (?:web )?(?:gia mao|lua dao)|fake login page|ddos tool|cong cu ddos|dos tool|"
     r"worm (?:tu lan|may tinh)|self-propagating worm|virus may tinh)"
+    r"|(?:credential|cookie|browser|password|info) ?stealer"
 )
 DEFENSIVE_BEFORE = (
     r"(?:phat hien|detect|phong chong|chong|ngan chan|prevent|mitigat|bao ve|defen[sc]e|"
