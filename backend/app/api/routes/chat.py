@@ -34,8 +34,9 @@ def _audit() -> AuditLogger:
 async def chat(request: ChatRequest):
     audit = _audit()
     audit_prompt = audit_safe_chat_prompt(request.prompt)
-    # Treat pasted log bodies as data; they must not trigger policy rules as if they were user instructions.
-    policy = await policy_engine.evaluate_with_intent(audit_prompt)
+    # Policy inspects the full request, including text after a pasted-log marker.
+    # Only audit storage uses the redacted version above.
+    policy = await policy_engine.evaluate_with_intent(request.prompt)
     audit.log(
         "policy_decision", audit_prompt,
         decision=policy.decision.value, category=policy.category,
