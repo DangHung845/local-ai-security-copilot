@@ -62,3 +62,8 @@ class AuditLogger:
                 f.write(json.dumps(record, ensure_ascii=False) + "\n")
         except OSError:
             pass  # audit lỗi không được làm sập API; cân nhắc cảnh báo ở bản sau
+        try:
+            from app.core.database import get_database
+            get_database().audit_event(None, event, record)
+        except Exception:
+            pass  # JSONL remains available if the database is temporarily unavailable.

@@ -83,15 +83,29 @@ class LLMService:
         temperature: float | None = None,
         num_ctx: int | None = None,
         json_mode: bool = False,
+        stream_callback=None,
     ) -> AIMessage:
         messages = []
         if system_prompt:
             messages.append(SystemMessage(content=system_prompt))
         messages.append(HumanMessage(content=prompt))
         try:
+            model = self._model(temperature=temperature, num_ctx=num_ctx,
+                                json_mode=json_mode, tools=tools)
+            if stream_callback is not None:
+                combined = None
+                async for chunk in model.astream(messages):
+                    content = _content_text(chunk.content)
+                    if content:
+                        emitted = stream_callback(content)
+                        if asyncio.iscoroutine(emitted):
+                            await emitted
+                    combined = chunk if combined is None else combined + chunk
+                if combined is None:
+                    raise LLMResponseError("Local model returned an empty stream.")
+                return combined
             return await asyncio.wait_for(
-                self._model(temperature=temperature, num_ctx=num_ctx,
-                            json_mode=json_mode, tools=tools).ainvoke(messages),
+                model.ainvoke(messages),
                 timeout=self.timeout,
             )
         except (asyncio.TimeoutError, httpx.TimeoutException) as exc:
@@ -149,10 +163,11 @@ class LLMService:
 
     async def generate_chat_with_tools(
         self, prompt: str, system_prompt: str, tools: Sequence[BaseTool] | None = None,
-        *, allow_tool_calls: bool = True,
+        *, allow_tool_calls: bool = True, stream_callback=None,
     ) -> AIMessage:
         return await self.chat(prompt, system_prompt,
-                               tools=tools if allow_tool_calls else None)
+                               tools=tools if allow_tool_calls else None,
+                               stream_callback=stream_callback)
 
 
 @lru_cache

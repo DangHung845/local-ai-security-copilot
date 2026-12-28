@@ -1,4 +1,4 @@
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 from app.models.tools import ToolRecommendation
 
@@ -6,7 +6,9 @@ from app.models.tools import ToolRecommendation
 class ChatRequest(BaseModel):
     # system_prompt từ client đã bị loại bỏ có chủ đích: client không được ghi đè luật an toàn.
     prompt: str = Field(min_length=1, max_length=32000, description="User prompt")
+    session_id: str | None = None
     tool_routing_enabled: bool = True
+    model_config = ConfigDict(extra="forbid")
 
 
 class Source(BaseModel):
@@ -25,3 +27,4 @@ class ChatResponse(BaseModel):
     hitl_required: bool = False
     sources: list[Source] = Field(default_factory=list)
     tool_recommendation: ToolRecommendation | None = None
+    session_id: str | None = None

@@ -191,7 +191,7 @@ def test_tool_recommendation_filters_retrieved_chunks_and_audits(monkeypatch):
         captured.update(prompt=prompt, system=system)
         return NS(tool_calls=[{"name": "nmap_service_scan", "args": {"target": "10.0.0.5"}}])
     monkeypatch.setattr(tools_route, "generate_tool_aware_chat", capture_model)
-    async def recommendation(_prompt, _calls, *, explicit_target):
+    async def recommendation(_prompt, _calls, *, explicit_target, owner=None):
         assert explicit_target == "10.0.0.5"
         return ToolRecommendation(request_id="id", tool=ToolName.NMAP_SERVICE_SCAN,
                                   target=explicit_target, command=["nmap"],

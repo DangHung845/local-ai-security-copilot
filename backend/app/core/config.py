@@ -10,6 +10,10 @@ class Settings(BaseSettings):
     ollama_timeout: float = 120.0
     ollama_num_ctx: int = 8192
     audit_log_path: str = "logs/audit.jsonl"
+    api_keys: str = ""
+    database_url: str = "postgresql://localhost:5432/local_ai_security_copilot"
+    frontend_origins: str = "http://localhost:5173"
+    chat_history_messages: int = 12
 
     # Tool execution is opt-in. Only exact, operator-configured lab targets can be scanned.
     tool_router_execution_enabled: bool = False

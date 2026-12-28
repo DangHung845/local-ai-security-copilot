@@ -3,13 +3,14 @@
 import asyncio
 from typing import Literal
 
-from fastapi import APIRouter, File, Form, HTTPException, UploadFile
+from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 
 from app.core.audit import AuditLogger
+from app.core.auth import current_principal
 from app.core.config import get_settings
 from app.services.detection_service import analyze_detection_csv
 
-router = APIRouter()
+router = APIRouter(dependencies=[Depends(current_principal)])
 MAX_UPLOAD_BYTES = 256 * 1024 * 1024
 
 

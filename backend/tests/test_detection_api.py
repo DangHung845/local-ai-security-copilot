@@ -1,6 +1,8 @@
+import asyncio
 from io import StringIO
 from types import SimpleNamespace
 
+import httpx
 import pandas as pd
 import pytest
 
@@ -8,11 +10,27 @@ pytest.importorskip("multipart", reason="install backend requirements for multip
 
 from app.api.routes import detection as detection_route
 from app.services import detection_service
-from fastapi.testclient import TestClient
+from app.api.routes import detection as detection_route
 from app.main import app
+from app.core.config import get_settings
+
+
+@pytest.fixture(autouse=True)
+def clear_settings_after_test():
+    yield
+    get_settings.cache_clear()
+
+
+def inline_detection_worker(monkeypatch):
+    async def inline(func, *args, **kwargs):
+        return func(*args, **kwargs)
+    monkeypatch.setattr(detection_route.asyncio, "to_thread", inline)
 
 
 def test_detection_api_upload_returns_metrics_and_flagged_rows(monkeypatch):
+    inline_detection_worker(monkeypatch)
+    monkeypatch.setenv("API_KEYS", "test-user:test-user:user")
+    get_settings.cache_clear()
     # Make attacks separable while retaining enough examples for a stratified split.
     rows = 60
     labels = [0] * 30 + [1] * 30
@@ -34,12 +52,14 @@ def test_detection_api_upload_returns_metrics_and_flagged_rows(monkeypatch):
         ),
     )
 
-    with TestClient(app) as client:
-        response = client.post(
-            "/api/v1/detection/analyze",
-            data={"dataset": "synthetic_ueba", "seed": "7", "threshold": "0.5"},
-            files={"data_file": ("ueba.csv", csv_data.getvalue(), "text/csv")},
-        )
+    async def send():
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as client:
+            return await client.post(
+                "/api/v1/detection/analyze", headers={"Authorization": "Bearer test-user"},
+                data={"dataset": "synthetic_ueba", "seed": "7", "threshold": "0.5"},
+                files={"data_file": ("ueba.csv", csv_data.getvalue(), "text/csv")},
+            )
+    response = asyncio.run(send())
 
     assert response.status_code == 200, response.text
     result = response.json()
@@ -55,6 +75,9 @@ def test_detection_api_upload_returns_metrics_and_flagged_rows(monkeypatch):
 
 
 def test_detection_api_returns_accuracy_confusion_and_attack_type_recall(monkeypatch):
+    inline_detection_worker(monkeypatch)
+    monkeypatch.setenv("API_KEYS", "test-user:test-user:user")
+    get_settings.cache_clear()
     rows = 80
     frame = pd.DataFrame(
         {
@@ -70,12 +93,14 @@ def test_detection_api_returns_accuracy_confusion_and_attack_type_recall(monkeyp
         "AuditLogger",
         lambda *_args, **_kwargs: SimpleNamespace(log=lambda *_args, **_kwargs: None),
     )
-    with TestClient(app) as client:
-        response = client.post(
-            "/api/v1/detection/analyze",
-            data={"dataset": "cic_ids", "seed": "11"},
-            files={"data_file": ("flows.csv", csv_data.getvalue(), "text/csv")},
-        )
+    async def send():
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as client:
+            return await client.post(
+                "/api/v1/detection/analyze", headers={"Authorization": "Bearer test-user"},
+                data={"dataset": "cic_ids", "seed": "11"},
+                files={"data_file": ("flows.csv", csv_data.getvalue(), "text/csv")},
+            )
+    response = asyncio.run(send())
 
     assert response.status_code == 200, response.text
     result = response.json()
@@ -85,6 +110,9 @@ def test_detection_api_returns_accuracy_confusion_and_attack_type_recall(monkeyp
 
 
 def test_detection_api_supports_stratified_sampling_of_large_csv(monkeypatch):
+    inline_detection_worker(monkeypatch)
+    monkeypatch.setenv("API_KEYS", "test-user:test-user:user")
+    get_settings.cache_clear()
     rows = 32
     frame = pd.DataFrame(
         {"risk_signal": [0.0] * 16 + [10.0] * 16, "label": [0] * 16 + [1] * 16}
@@ -97,12 +125,14 @@ def test_detection_api_supports_stratified_sampling_of_large_csv(monkeypatch):
         "AuditLogger",
         lambda *_args, **_kwargs: SimpleNamespace(log=lambda *_args, **_kwargs: None),
     )
-    with TestClient(app) as client:
-        response = client.post(
-            "/api/v1/detection/analyze",
-            data={"dataset": "synthetic_ueba", "sample_rows": "16", "seed": "9"},
-            files={"data_file": ("ueba.csv", csv_data.getvalue(), "text/csv")},
-        )
+    async def send():
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as client:
+            return await client.post(
+                "/api/v1/detection/analyze", headers={"Authorization": "Bearer test-user"},
+                data={"dataset": "synthetic_ueba", "sample_rows": "16", "seed": "9"},
+                files={"data_file": ("ueba.csv", csv_data.getvalue(), "text/csv")},
+            )
+    response = asyncio.run(send())
 
     assert response.status_code == 200, response.text
     assert response.json()["sampled_rows"] == 16
