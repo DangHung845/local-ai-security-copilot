@@ -93,6 +93,10 @@ python evaluation/eval_detection.py \
 # CIC-IDS: một CSV, tự chia stratified 80/20
 python evaluation/eval_detection.py \
   --dataset cic_ids --data data/cicids2017_all.csv --seed 42
+
+# CIC-IDS chronological split: latest 20% of days held out
+python evaluation/eval_detection.py \
+  --dataset cic_ids --data data/cicids2017_all.csv --split time
 ```
 
 Tạo dữ liệu UEBA synthetic có thể tái lập bằng seed và chạy benchmark:
@@ -106,7 +110,7 @@ python evaluation/eval_detection.py \
 
 Dữ liệu synthetic không phải dữ liệu CERT thật; điểm số trên đó không phản ánh hiệu năng thực tế.
 
-Detection API nhận CSV có nhãn qua multipart. Bỏ `test_file` để backend tự chia stratified 80/20; hoặc gửi file test riêng để đánh giá trên split đó. Response gồm precision, recall, F1, PR-AUC, tỷ lệ attack, số dòng bị gắn cờ và tối đa 100 số dòng cùng xác suất.
+Detection API nhận CSV có nhãn qua multipart. Bỏ `test_file` để backend tự chia stratified 80/20; hoặc gửi file test riêng để đánh giá trên split đó. Response gồm accuracy, precision, recall, F1, PR-AUC, confusion matrix, recall cho từng loại attack, tỷ lệ attack, số dòng bị gắn cờ và tối đa 100 số dòng cùng xác suất. Với CIC-IDS, gửi `split_strategy=time` để giữ các ngày mới nhất (khoảng 20% số ngày) làm test; mặc định vẫn random stratified split. Khi CSV vượt 250.000 dòng, có thể gửi `sample_rows` từ 2 đến 250.000 để backend lấy mẫu phân tầng theo nhãn trước khi đánh giá.
 
 ```bash
 curl -X POST http://localhost:8000/api/v1/detection/analyze \
@@ -116,7 +120,7 @@ curl -X POST http://localhost:8000/api/v1/detection/analyze \
   -F 'threshold=0.5'
 ```
 
-`dataset` nhận `unsw_nb15`, `cic_ids` hoặc `synthetic_ueba`. Mỗi upload giới hạn 256 MiB và 250.000 dòng. File upload không được lưu sau request hoặc ghi vào audit log. Hướng dẫn chi tiết: [backend/evaluation/DETECTION.md](backend/evaluation/DETECTION.md).
+`dataset` nhận `unsw_nb15`, `cic_ids` hoặc `synthetic_ueba`. Mỗi upload giới hạn 256 MiB. Không gửi `sample_rows` thì giới hạn dữ liệu là 250.000 dòng; khi có giá trị, backend lấy mẫu phân tầng theo nhãn với tối đa 250.000 dòng. File upload không được lưu sau request hoặc ghi vào audit log. Hướng dẫn chi tiết: [backend/evaluation/DETECTION.md](backend/evaluation/DETECTION.md).
 
 ## Đánh giá RAG và guardrail
 

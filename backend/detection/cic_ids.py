@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
 
 
@@ -37,8 +38,33 @@ def prepare_cic_ids(
         raise ValueError(f"{source}: no feature columns remain after dropping target/identifiers")
     # CIC flow exports can encode infinity as a feature value. Treat it as
     # missing so the estimator's train-fitted median imputer can handle it.
-    features = features.replace([float("inf"), float("-inf")], pd.NA)
+    numeric_columns = features.select_dtypes(include=["number"]).columns
+    features.loc[:, numeric_columns] = features.loc[:, numeric_columns].replace(
+        [np.inf, -np.inf], np.nan
+    )
     return features, labels
+
+
+def split_cic_ids_by_time(
+    frame: pd.DataFrame, test_size: float = 0.2, source: str = "CIC-IDS CSV"
+) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """Split CIC-IDS chronologically, keeping the latest flows for testing."""
+    normalized = {str(column).strip().lower(): column for column in frame.columns}
+    timestamp_column = normalized.get("timestamp")
+    if timestamp_column is None:
+        raise ValueError(f"{source}: time split requires a 'Timestamp' column")
+    timestamps = pd.to_datetime(frame[timestamp_column], errors="coerce", dayfirst=True)
+    if timestamps.isna().any():
+        raise ValueError(f"{source}: timestamp contains invalid values")
+    ordered = frame.assign(__cic_time=timestamps).sort_values("__cic_time", kind="stable")
+    days = timestamps.dt.normalize().drop_duplicates().sort_values().reset_index(drop=True)
+    split_at = int(len(days) * (1.0 - test_size))
+    if split_at <= 0 or split_at >= len(days):
+        raise ValueError(f"{source}: not enough rows for requested time split")
+    test_start = days.iloc[split_at]
+    train = ordered.loc[ordered["__cic_time"].dt.normalize() < test_start]
+    test = ordered.loc[ordered["__cic_time"].dt.normalize() >= test_start]
+    return train.drop(columns="__cic_time"), test.drop(columns="__cic_time")
 
 
 def load_cic_ids(

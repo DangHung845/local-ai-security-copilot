@@ -31,6 +31,8 @@ async def analyze_dataset(
     test_file: UploadFile | None = File(None, description="Optional labeled held-out test CSV"),
     seed: int = Form(42, ge=0, le=2_147_483_647),
     threshold: float = Form(0.5, gt=0.0, lt=1.0),
+    split_strategy: Literal["random", "time"] = Form("random"),
+    sample_rows: int | None = Form(None, ge=2, le=250_000),
 ):
     """Run the selected detection baseline against uploaded, labeled CSV data.
 
@@ -47,6 +49,8 @@ async def analyze_dataset(
             test_csv,
             seed=seed,
             threshold=threshold,
+            split_strategy=split_strategy,
+            sample_rows=sample_rows,
         )
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
@@ -68,6 +72,7 @@ async def analyze_dataset(
         test_count=report["test_count"],
         flagged_count=report["predicted_attack_count"],
         f1=report["f1"],
+        accuracy=report["accuracy"],
         pr_auc_average_precision=report["pr_auc_average_precision"],
         threshold=threshold,
     )
