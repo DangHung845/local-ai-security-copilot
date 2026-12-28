@@ -26,6 +26,10 @@ python evaluation/eval_detection.py --dataset cic_ids \
   --data data/cicids2017_all.csv \
   --output evaluation/reports/cic_ids_baseline.json
 
+# Hold out the latest 20% of CIC-IDS days by Timestamp
+python evaluation/eval_detection.py --dataset cic_ids \
+  --data data/cicids2017_all.csv --split time
+
 # Or use one UNSW-NB15 CSV with a reproducible stratified split
 python evaluation/eval_detection.py --data data/UNSW_NB15_training-set.csv --seed 42
 ```
@@ -44,7 +48,15 @@ python evaluation/eval_detection.py --dataset synthetic_ueba \
   --output evaluation/reports/synthetic_ueba_baseline.json
 ```
 
-The report includes F1 at threshold 0.5 and PR-AUC as average precision. Keep
-the split, threshold, and attack prevalence with reported results. The
-synthetic score is not evidence of real-world detection quality; report it
-separately from public benchmark results.
+Reports include accuracy, precision, recall, F1, PR-AUC as average precision,
+and a confusion matrix at threshold 0.5. CIC-IDS reports recall per attack type.
+For `--split time`, the latest 20% of calendar days by `Timestamp` are held out; random
+stratified splitting remains the default. Keep the split, threshold, and attack
+prevalence with reported results. The synthetic score is not evidence of
+real-world detection quality; report it separately from public benchmark
+results.
+
+The detection API accepts `sample_rows` (2–250,000) to take a seeded, stratified
+sample by target label from CSVs larger than 250,000 rows. Without this field,
+the 250,000-row limit applies. Uploads remain subject to the 256 MiB request
+limit.

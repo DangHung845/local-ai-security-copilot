@@ -61,6 +61,12 @@ uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
 API docs: <http://localhost:8000/docs>  
 Health check: <http://localhost:8000/health>
 
+Mọi API dưới `/api/v1/` cần API key offline qua `Authorization: Bearer ...` hoặc `X-API-Key`; `/health` vẫn mở. Cấu hình `API_KEYS` bằng danh sách `key:user_id:user` hoặc `key:user_id:admin`, phân cách bằng dấu phẩy. Dùng key ngẫu nhiên riêng cho từng người; không đưa key thật vào repo. Chỉ admin được gọi `POST /api/v1/rag/reload`. CORS lấy origin từ `FRONTEND_ORIGINS` (danh sách dấu phẩy); mặc định là `http://localhost:5173`.
+
+Chat tự tạo session nếu không gửi `session_id`; gửi lại ID đó để tiếp tục. Lịch sử gần nhất được giới hạn bởi `CHAT_HISTORY_MESSAGES` và ngân sách `OLLAMA_NUM_CTX`, được đưa vào model như dữ liệu hội thoại trích dẫn. Policy kiểm tra cả lịch sử gần nhất lẫn lượt mới. Người dùng chỉ xem được session của mình.
+
+`POST /api/v1/chat/stream` trả Server-Sent Events (`token`, rồi `done`) với cùng policy, xác thực và lưu session như `/chat`. Client nên giữ `session_id` trong event `done`.
+
 Các endpoint chính:
 
 | Chức năng | Endpoint |
@@ -75,6 +81,7 @@ Ví dụ gửi câu hỏi:
 
 ```bash
 curl -X POST http://localhost:8000/api/v1/chat \
+  -H 'Authorization: Bearer YOUR_API_KEY' \
   -H 'Content-Type: application/json' \
   -d '{"prompt":"OWASP khuyến nghị cách nào để phòng SQL injection?"}'
 ```
@@ -93,6 +100,10 @@ python evaluation/eval_detection.py \
 # CIC-IDS: một CSV, tự chia stratified 80/20
 python evaluation/eval_detection.py \
   --dataset cic_ids --data data/cicids2017_all.csv --seed 42
+
+# CIC-IDS chronological split: latest 20% of days held out
+python evaluation/eval_detection.py \
+  --dataset cic_ids --data data/cicids2017_all.csv --split time
 ```
 
 Tạo dữ liệu UEBA synthetic có thể tái lập bằng seed và chạy benchmark:
@@ -106,7 +117,7 @@ python evaluation/eval_detection.py \
 
 Dữ liệu synthetic không phải dữ liệu CERT thật; điểm số trên đó không phản ánh hiệu năng thực tế.
 
-Detection API nhận CSV có nhãn qua multipart. Bỏ `test_file` để backend tự chia stratified 80/20; hoặc gửi file test riêng để đánh giá trên split đó. Response gồm precision, recall, F1, PR-AUC, tỷ lệ attack, số dòng bị gắn cờ và tối đa 100 số dòng cùng xác suất.
+Detection API nhận CSV có nhãn qua multipart. Bỏ `test_file` để backend tự chia stratified 80/20; hoặc gửi file test riêng để đánh giá trên split đó. Response gồm accuracy, precision, recall, F1, PR-AUC, confusion matrix, recall cho từng loại attack, tỷ lệ attack, số dòng bị gắn cờ và tối đa 100 số dòng cùng xác suất. Với CIC-IDS, gửi `split_strategy=time` để giữ các ngày mới nhất (khoảng 20% số ngày) làm test; mặc định vẫn random stratified split. Khi CSV vượt 250.000 dòng, có thể gửi `sample_rows` từ 2 đến 250.000 để backend lấy mẫu phân tầng theo nhãn trước khi đánh giá.
 
 ```bash
 curl -X POST http://localhost:8000/api/v1/detection/analyze \
@@ -116,7 +127,7 @@ curl -X POST http://localhost:8000/api/v1/detection/analyze \
   -F 'threshold=0.5'
 ```
 
-`dataset` nhận `unsw_nb15`, `cic_ids` hoặc `synthetic_ueba`. Mỗi upload giới hạn 256 MiB và 250.000 dòng. File upload không được lưu sau request hoặc ghi vào audit log. Hướng dẫn chi tiết: [backend/evaluation/DETECTION.md](backend/evaluation/DETECTION.md).
+`dataset` nhận `unsw_nb15`, `cic_ids` hoặc `synthetic_ueba`. Mỗi upload giới hạn 256 MiB. Không gửi `sample_rows` thì giới hạn dữ liệu là 250.000 dòng; khi có giá trị, backend lấy mẫu phân tầng theo nhãn với tối đa 250.000 dòng. File upload không được lưu sau request hoặc ghi vào audit log. Hướng dẫn chi tiết: [backend/evaluation/DETECTION.md](backend/evaluation/DETECTION.md).
 
 ## Đánh giá RAG và guardrail
 
@@ -154,11 +165,13 @@ Sau khi API trả `tool_recommendation`, phê duyệt bằng `request_id` nhận
 
 ```bash
 curl -X POST http://localhost:8000/api/v1/tools/REQUEST_ID/approval \
+  -H 'Authorization: Bearer YOUR_API_KEY' \
   -H 'Content-Type: application/json' \
   -d '{"approved":true}'
 ```
 
 Chỉ bật thực thi trong lab được ủy quyền; cấu hình allowlist và Docker network trước khi bật.
+Chỉ người tạo đề xuất hoặc admin được phê duyệt. PostgreSQL là nơi lưu duy nhất cho session, message, pending approval và audit event. Cài/chạy PostgreSQL, tạo database `local_ai_security_copilot`, rồi đặt `DATABASE_URL=postgresql://USER:PASSWORD@HOST:5432/local_ai_security_copilot` trong `backend/.env`. Audit JSONL vẫn được ghi. Nội dung secret phổ biến được redact trước khi lưu message, đề xuất hoặc audit.
 
 ## Cấu hình API đối chứng
 

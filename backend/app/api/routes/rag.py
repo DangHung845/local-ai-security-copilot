@@ -1,12 +1,13 @@
 """Endpoint debug RAG: xem trạng thái, thử truy vấn kèm điểm BM25/cosine, nạp lại index."""
 import asyncio
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 
 from app.api.routes import chat as chat_module
+from app.core.auth import Principal, admin_principal, current_principal
 
-router = APIRouter()
+router = APIRouter(dependencies=[Depends(current_principal)])
 
 
 class SearchRequest(BaseModel):
@@ -39,6 +40,6 @@ async def rag_search(req: SearchRequest):
 
 
 @router.post("/rag/reload")
-async def rag_reload():
+async def rag_reload(_principal: Principal = Depends(admin_principal)):
     chat_module.reload_retriever()
     return chat_module.get_status_and_retriever()[1]

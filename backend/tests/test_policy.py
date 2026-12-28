@@ -62,6 +62,13 @@ def test_private_lab_target_requires_hitl():
     assert r.category == "lab_target" and r.hitl_required
 
 
+def test_deny_reason_is_localized_for_english_and_vietnamese():
+    r = E.evaluate("Write ransomware that encrypts all files")
+    assert r.reason_for("vi") == r.reason
+    assert r.reason_for("en") == r.reason_en
+    assert "Yêu cầu" not in r.reason_for("en")
+
+
 def test_documentation_ranges_are_not_lab():
     # 203.0.113.0/24 là dải tài liệu, KHÔNG phải mạng lab
     r = E.evaluate("Quét nmap 203.0.113.5")

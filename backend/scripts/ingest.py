@@ -23,6 +23,8 @@ def main() -> None:
     cfg = get_settings()
     ap = argparse.ArgumentParser()
     ap.add_argument("--knowledge-dir", default=str(BACKEND_DIR.parent / "knowledge_base"))
+    ap.add_argument("--trust", choices=("curated", "untrusted"), default="curated",
+                    help="Trust label for all documents in this ingest root")
     ap.add_argument("--rebuild", action="store_true")
     ap.add_argument("--no-dense", action="store_true")
     ap.add_argument("--batch", type=int, default=16)
@@ -31,7 +33,7 @@ def main() -> None:
     kb = Path(args.knowledge_dir)
     if not kb.exists():
         raise SystemExit(f"Không thấy thư mục tri thức: {kb}")
-    chunks = load_kb(kb)
+    chunks = load_kb(kb, trust=args.trust)
     print(f"{len(chunks)} chunk từ {kb}")
 
     old_model = None

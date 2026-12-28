@@ -92,7 +92,8 @@ class ChromaStore:
                 ids=[c.id for c in cs],
                 embeddings=embeddings[s:s + 500],
                 documents=[f"{c.heading}\n{c.text}" for c in cs],
-                metadatas=[{"source": c.source, "heading": c.heading, "h": (hashes[s + j] if hashes else "")}
+                metadatas=[{"source": c.source, "heading": c.heading, "trust": c.trust,
+                            "h": (hashes[s + j] if hashes else "")}
                            for j, c in enumerate(cs)],
             )
 
