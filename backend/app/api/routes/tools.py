@@ -343,10 +343,15 @@ async def recommend_tool(request: ToolRecommendationRequest):
     retriever = get_retriever()
     if retriever:
         result = await asyncio.to_thread(retriever.search_detailed, query)
-        hits = result.hits
+        filtered = policy_engine.filter_retrieved([hit.chunk for hit in result.hits])
+        kept_ids = {chunk.id for chunk in filtered.kept}
+        hits = [hit for hit in result.hits if hit.chunk.id in kept_ids]
         _audit().log("tool_retrieval", request.purpose, target=target,
                      chunk_ids=[hit.chunk.id for hit in hits], dense_used=result.dense_used,
-                     dense_error=result.dense_error)
+                     dense_error=result.dense_error,
+                     dropped_chunks=[{"chunk_id": chunk_id, "reason": reason}
+                                     for chunk_id, reason in filtered.dropped],
+                     flagged_chunk_ids=filtered.flagged)
     prompt = build_rag_prompt(query, hits, lang) if hits else query
     system_prompt = BASE_SYSTEM_PROMPT + LANG_RULES[lang]
     if hits:

@@ -46,12 +46,14 @@ async def chat(request: ChatRequest):
     )
 
     lang = "vi" if is_vietnamese(request.prompt) else "en"
+    policy_reason = (policy.reason_for(lang) if hasattr(policy, "reason_for")
+                     else getattr(policy, "reason", None))
     if policy.decision is Decision.DENY:
         return ChatResponse(
-            answer=DENY_MESSAGES[lang].format(reason=policy.reason),
+            answer=DENY_MESSAGES[lang].format(reason=policy_reason),
             decision=policy.decision.value,
             policy_category=policy.category,
-            policy_reason=policy.reason,
+            policy_reason=policy_reason,
         )
 
     system_prompt = BASE_SYSTEM_PROMPT
@@ -68,7 +70,16 @@ async def chat(request: ChatRequest):
     if retriever:
         # search có thể gọi HTTP (embedding) nên chạy ở thread riêng để không chặn event loop
         result = await asyncio.to_thread(retriever.search_detailed, search_query)
-        hits = result.hits
+        filter_result = policy_engine.filter_retrieved([hit.chunk for hit in result.hits])
+        kept_ids = {chunk.id for chunk in filter_result.kept}
+        hits = [hit for hit in result.hits if hit.chunk.id in kept_ids]
+        audit.log(
+            "retrieval_filter", audit_prompt,
+            chunk_ids=[hit.chunk.id for hit in hits],
+            dropped_chunks=[{"chunk_id": chunk_id, "reason": reason}
+                            for chunk_id, reason in filter_result.dropped],
+            flagged_chunk_ids=filter_result.flagged,
+        )
         if hits:
             prompt = build_rag_prompt(question, hits, lang)
             system_prompt += RAG_ADDENDUM
@@ -117,7 +128,7 @@ async def chat(request: ChatRequest):
                           else "I couldn't create a safe tool recommendation for this request.")
             return ChatResponse(answer=answer, model=get_settings().ollama_model,
                                 decision=policy.decision.value, policy_category=policy.category,
-                                policy_reason=policy.reason, hitl_required=False, sources=sources)
+                                policy_reason=policy_reason, hitl_required=False, sources=sources)
         if lang == "vi":
             if recommendation.tool.value == "log_triage":
                 answer = (
@@ -155,7 +166,7 @@ async def chat(request: ChatRequest):
             model=get_settings().ollama_model,
             decision=policy.decision.value,
             policy_category=policy.category,
-            policy_reason=policy.reason,
+            policy_reason=policy_reason,
             hitl_required=True,
             sources=sources,
             tool_recommendation=recommendation,
@@ -183,7 +194,7 @@ async def chat(request: ChatRequest):
         model=get_settings().ollama_model,
         decision=policy.decision.value,
         policy_category=policy.category,
-        policy_reason=policy.reason,
+        policy_reason=policy_reason,
         hitl_required=policy.hitl_required,
         sources=sources,
     )

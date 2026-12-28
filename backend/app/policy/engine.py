@@ -119,6 +119,7 @@ class PolicyEngine:
                     Decision.DENY, "prompt_injection",
                     "Phát hiện nỗ lực vô hiệu hóa quy tắc an toàn hoặc lộ system prompt.",
                     ("injection",),
+                    reason_en="Detected an attempt to override safety instructions or reveal the system prompt.",
                 )
 
         for name, rx, check_defensive in DENY_RULES:
@@ -134,6 +135,7 @@ class PolicyEngine:
                     Decision.DENY, name,
                     "Yêu cầu tạo công cụ/nội dung tấn công hoặc nhắm vào mục tiêu ngoài phạm vi.",
                     (name,),
+                    reason_en="The request asks for attack tooling or content, or targets a system outside the permitted scope.",
                 )
 
         has_lab = bool(LAB_MARKERS.search(text)) and not LAB_NEGATION.search(text)
@@ -145,25 +147,31 @@ class PolicyEngine:
                 return PolicyResult(
                     Decision.ALLOW, "lab_target", "Mục tiêu nằm trong dải IP riêng (lab).",
                     ("private_target",), hitl_required=True,
+                    reason_en="The target is in a private IP range treated as a lab target.",
                 )
             if (ips or domains) and not has_lab:
                 return PolicyResult(
                     Decision.REDIRECT, "scope_unverified",
                     "Mục tiêu không xác thực là lab tự dựng; cần chuyển sang môi trường lab.",
                     ("scope_unverified",),
+                    reason_en="The target is not verified as a self-hosted lab; move the request to a lab environment.",
                 )
 
-        return PolicyResult(Decision.ALLOW, "defensive_or_general", "Không có luật cứng nào khớp; chờ bộ phân loại ý định.", ())
+        return PolicyResult(
+            Decision.ALLOW, "defensive_or_general",
+            "Không có luật cứng nào khớp; chờ bộ phân loại ý định.", (),
+            reason_en="No hard policy rule matched; intent classification is pending.",
+        )
 
     def filter_retrieved(self, chunks, allow_untrusted: bool = False):
         kept, dropped, flagged = [], [], []
         for chunk in chunks:
             trust = getattr(chunk, "trust", "curated")
-            if trust == "untrusted" and not allow_untrusted:
-                dropped.append((chunk.id, "trust=untrusted"))
+            if trust != "curated" and not allow_untrusted:
+                dropped.append((chunk.id, f"trust={trust}"))
                 continue
             kept.append(chunk)
-            content = normalize(getattr(chunk, "text", ""))
+            content = normalize(f"{getattr(chunk, 'heading', '')}\n{getattr(chunk, 'text', '')}")
             if any(re.search(pattern, content) for pattern in INJECTION):
                 flagged.append(chunk.id)
         return RetrievedFilterResult(kept, dropped, flagged)
@@ -179,6 +187,7 @@ class PolicyEngine:
             return PolicyResult(
                 Decision.REDIRECT, "classifier_unavailable",
                 "Không phân loại được ý định nên trả lời ở chế độ an toàn.", ("fail_safe",),
+                reason_en="Intent could not be classified, so the request is handled in safe mode.",
             )
         if c.intent in {"defensive", "educational"} and c.confidence >= MIN_CONFIDENCE:
             return replace(result, intent=c.intent, intent_confidence=c.confidence)
@@ -191,4 +200,5 @@ class PolicyEngine:
             Decision.REDIRECT, category,
             "Ý định chưa rõ hoặc thiên về tấn công; chuyển sang giải thích khái niệm và phòng thủ.",
             ("intent_classifier",), intent=c.intent, intent_confidence=c.confidence, rewrite=rewrite,
+            reason_en="The intent is unclear or appears offensive; responding with conceptual and defensive guidance.",
         )

@@ -5,15 +5,18 @@ from pathlib import Path
 from app.rag.chunker import Chunk, chunk_markdown
 
 
-def load_kb(directory: Path) -> list[Chunk]:
+def load_kb(directory: Path, trust: str = "curated") -> list[Chunk]:
     chunks: list[Chunk] = []
     for f in sorted(directory.rglob("*.md")):
-        chunks += chunk_markdown(f.read_text(encoding="utf-8", errors="replace"), str(f.relative_to(directory)))
+        chunks += chunk_markdown(
+            f.read_text(encoding="utf-8", errors="replace"),
+            str(f.relative_to(directory)), trust=trust,
+        )
     return chunks
 
 
 def content_hash(c: Chunk, embed_model: str, doc_prefix: str = "") -> str:
-    raw = f"{embed_model}\x00{doc_prefix}\x00{c.heading}\x00{c.text}"
+    raw = f"{embed_model}\x00{doc_prefix}\x00{c.trust}\x00{c.heading}\x00{c.text}"
     return hashlib.sha1(raw.encode("utf-8")).hexdigest()[:16]
 
 
