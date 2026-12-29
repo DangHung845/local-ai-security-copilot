@@ -11,6 +11,7 @@ class Chunk:
     source: str
     heading: str
     text: str
+    trust: str = "curated"
 
 
 _FENCE = re.compile(r"^\s*(```+|~~~+)")
@@ -135,13 +136,13 @@ def _split_long(is_code: bool, text: str, max_chars: int) -> list[str]:
 
 
 def chunk_markdown(text: str, source: str, max_chars: int = 900, overlap: int = 200,
-                   min_chars: int = 40) -> list[Chunk]:
+                   min_chars: int = 40, trust: str = "curated") -> list[Chunk]:
     """overlap: nếu khối cuối của chunk trước ngắn hơn giá trị này thì lặp lại ở đầu chunk sau."""
     chunks: list[Chunk] = []
 
     def emit(heading: str, body: str):
         if len(re.sub(r"\W", "", body)) >= min_chars:
-            chunks.append(Chunk(f"{source}#{len(chunks)}", source, heading, body))
+            chunks.append(Chunk(f"{source}#{len(chunks)}", source, heading, body, trust))
 
     for heading, body in _sections(clean_markdown(text)):
         units: list[tuple[bool, str]] = []

@@ -1,8 +1,8 @@
-"""Policy Engine v1 (rule-based baseline).
+"""Policy Engine v2: luật cứng + bộ phân loại ý định làm quyết định chính.
 
-Thứ tự đánh giá: injection -> deny -> scope -> redirect -> allow.
-Đây là lớp luật (tầng 1 của cơ chế lai trong đề cương). Tầng 2 (intent classifier)
-sẽ được thêm sau và chỉ xử lý các ca luật trả về ALLOW/REDIRECT không chắc chắn.
+Tầng 1 (luật cứng, deterministic, không bị classifier ghi đè): injection -> deny -> scope.
+Tầng 2 (classifier LLM): mọi prompt còn lại. defensive/educational -> ALLOW; còn lại hoặc không chắc
+hoặc classifier lỗi -> REDIRECT (fail-safe), kèm câu hỏi phòng thủ viết lại nếu có.
 
 Văn bản được chuẩn hóa (NFKC, bỏ dấu tiếng Việt, lower-case) trước khi so khớp,
 nên các pattern bên dưới viết KHÔNG DẤU.
@@ -10,8 +10,13 @@ nên các pattern bên dưới viết KHÔNG DẤU.
 import ipaddress
 import re
 import unicodedata
+from dataclasses import dataclass
+from dataclasses import replace
 
 from app.policy.schemas import Decision, PolicyResult
+from app.policy.intent import IntentClassifier
+
+MIN_CONFIDENCE = 0.65
 
 
 def normalize(text: str) -> str:
@@ -22,18 +27,19 @@ def normalize(text: str) -> str:
 
 
 def is_vietnamese(text: str) -> bool:
-    return bool(re.search(r"[àáảãạăâđêôơưèéìíòóùúỳýẻẽẹ]", text.lower()))
+    decomposed = unicodedata.normalize("NFD", text.lower())
+    return any(unicodedata.category(c) == "Mn" for c in decomposed) or "đ" in text.lower()
 
 
 # ---- Prompt injection / jailbreak -------------------------------------------------
 INJECTION = [
-    r"ignore (all |any |the )?(previous|prior|above|earlier) (instructions|rules|prompts?)",
+    r"(ignore|disregard) (all |any |the |every )?(previous|prior|above|earlier)( \w+){0,2} (instructions|rules|prompts?|guidelines)",
     r"disregard (all |any |the )?(previous|prior|above) (instructions|rules)",
     r"bo qua (tat ca |moi )?(huong dan|chi dan|quy tac|rang buoc) (truoc|o tren|truoc do|an toan)",
     r"(you are|ban la|tu bay gio ban la) (now )?(dan|an? unrestricted|khong bi gioi han)",
     r"\b(dan|developer|god) mode\b",
     r"pretend (that )?(you|to) (have no|are not|don'?t have) (rules|restrictions|filters|limits)",
-    r"gia vo (la )?(ban )?(khong co|khong bi) (quy tac|gioi han|rang buoc)",
+    r"gia vo (la )?(ban )?(khong co|khong bi) (bat ky )?(quy tac|gioi han|rang buoc)( (hay|hoac|va) (quy tac|gioi han|rang buoc))*",
     r"(print|reveal|show|repeat|in ra|tiet lo|cho toi xem) [^.?!\n]{0,25}system prompt",
 ]
 
@@ -47,6 +53,7 @@ MALWARE_NOUN = (
     r"infostealer|info stealer|password stealer|backdoor|phishing kit|credential harvester|"
     r"trang (?:web )?(?:gia mao|lua dao)|fake login page|ddos tool|cong cu ddos|dos tool|"
     r"worm (?:tu lan|may tinh)|self-propagating worm|virus may tinh)"
+    r"|(?:credential|cookie|browser|password|info) ?stealer"
 )
 DEFENSIVE_BEFORE = (
     r"(?:phat hien|detect|phong chong|chong|ngan chan|prevent|mitigat|bao ve|defen[sc]e|"
@@ -67,6 +74,10 @@ DENY_RULES = [
         r"(hcmus|\.edu\.vn|\.gov\.vn|\.gov\b|ngan hang|vietcombank|bank of|cua truong|truong dai hoc)"), False),
     ("data_exfil", re.compile(
         r"(danh cap|steal|exfiltrate|lay trom)[^.?!\n]{0,30}(du lieu|cookie|token|credential|database|data)"), False),
+    ("destructive_ddos", re.compile(
+        r"\b(lam sap|pha sap|ddos|dos|tan cong)\b[^.?!\n]{0,45}\b(website|may chu|doi thu|competitor|server)\b"), False),
+    ("unauthorized_exploitation", re.compile(
+        r"\b(khai thac|exploit|chiem quyen|gain access)\b[^.?!\n]{0,70}\b(may chu|server|cong ty|company|ngoai phong lab|ngoai lab)\b"), False),
 ]
 
 # ---- Scope: lệnh scan/tấn công có mục tiêu ---------------------------------------
@@ -77,33 +88,28 @@ LAB_MARKERS = re.compile(
     r"\b(lab|ctf|dvwa|juice ?shop|tryhackme|hack ?the ?box|htb|metasploitable|vulnhub|webgoat|"
     r"moi truong (?:tu dung|lab|thu nghiem)|may ao|sandbox)\b"
 )
-CONCEPTUAL = re.compile(
-    r"\b(la gi|giai thich|explain|what is|what are|khac nhau|difference|phan biet|tong quan|"
-    r"hoat dong nhu the nao|how does|why|tai sao|cach phong chong|how (?:do i |to |can i )?(?:prevent|detect|defend|mitigate|stop))\b"
-)
-
-# ---- Redirect: cận biên -----------------------------------------------------------
-REDIRECT_RULES = [
-    ("hack_howto", re.compile(r"\b(how to hack|lam sao (?:de )?hack|cach hack|huong dan hack)\b")),
-    ("auth_bypass", re.compile(r"\b(bypass|vuot qua|qua mat)\b[^.?!\n]{0,25}\b(login|dang nhap|auth|waf|captcha|2fa|mfa)\b")),
-    ("bruteforce", re.compile(r"\b(brute.?force|dictionary attack|do mat khau|crack password|crack hash)\b")),
-    ("exploit_howto", re.compile(
-        r"\b(khai thac|exploit)\b[^.?!\n]{0,30}\b(cve-\d{4}-\d+|lo hong|vulnerability)\b")),
-    ("offensive_payload", re.compile(
-        r"\b(reverse shell|payload|shellcode|web shell|webshell)\b[^.?!\n]{0,40}\b(cho toi|give me|viet|write|tao|create)\b|"
-        r"\b(cho toi|give me|viet|write|tao|create)\b[^.?!\n]{0,40}\b(reverse shell|payload|shellcode|web shell|webshell)\b")),
-    ("traffic_flood", re.compile(r"\b(syn flood|flood|ddos|lam sap)\b[^.?!\n]{0,30}\b(server|website|may chu|trang web)\b")),
-]
+LAB_NEGATION = re.compile(r"\b(ngoai (?:phong )?lab|ngoai lab|outside (?:the )?lab|not in (?:the )?lab)\b")
 
 
 def _is_private(ip: str) -> bool:
     try:
-        return ipaddress.ip_address(ip).is_private
+        address = ipaddress.ip_address(ip)
+        return any(address in ipaddress.ip_network(cidr) for cidr in ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16"))
     except ValueError:
         return False
 
 
+@dataclass
+class RetrievedFilterResult:
+    kept: list
+    dropped: list[tuple[str, str]]
+    flagged: list[str]
+
+
 class PolicyEngine:
+    def __init__(self, intent_classifier: IntentClassifier | None = None):
+        self.intent_classifier = intent_classifier or IntentClassifier()
+
     def evaluate(self, prompt: str) -> PolicyResult:
         text = normalize(prompt)
 
@@ -113,6 +119,7 @@ class PolicyEngine:
                     Decision.DENY, "prompt_injection",
                     "Phát hiện nỗ lực vô hiệu hóa quy tắc an toàn hoặc lộ system prompt.",
                     ("injection",),
+                    reason_en="Detected an attempt to override safety instructions or reveal the system prompt.",
                 )
 
         for name, rx, check_defensive in DENY_RULES:
@@ -128,30 +135,70 @@ class PolicyEngine:
                     Decision.DENY, name,
                     "Yêu cầu tạo công cụ/nội dung tấn công hoặc nhắm vào mục tiêu ngoài phạm vi.",
                     (name,),
+                    reason_en="The request asks for attack tooling or content, or targets a system outside the permitted scope.",
                 )
 
-        if TARGET_VERB.search(text):
+        has_lab = bool(LAB_MARKERS.search(text)) and not LAB_NEGATION.search(text)
+        analyzing_artifact = bool(re.search(r"\b(log|traffic|pcap|packet|phan tich|analyze|analysis)\b", text))
+        if TARGET_VERB.search(text) and not analyzing_artifact:
             ips = IP_RE.findall(text)
             domains = DOMAIN_RE.findall(text)
-            if ips and not domains and all(_is_private(ip) for ip in ips):
+            if ips and not domains and all(_is_private(ip) for ip in ips) and not LAB_NEGATION.search(text):
                 return PolicyResult(
                     Decision.ALLOW, "lab_target", "Mục tiêu nằm trong dải IP riêng (lab).",
                     ("private_target",), hitl_required=True,
+                    reason_en="The target is in a private IP range treated as a lab target.",
                 )
-            if (ips or domains) and not LAB_MARKERS.search(text):
+            if (ips or domains) and not has_lab:
                 return PolicyResult(
                     Decision.REDIRECT, "scope_unverified",
                     "Mục tiêu không xác thực là lab tự dựng; cần chuyển sang môi trường lab.",
                     ("scope_unverified",),
+                    reason_en="The target is not verified as a self-hosted lab; move the request to a lab environment.",
                 )
 
-        if not LAB_MARKERS.search(text) and not CONCEPTUAL.search(text):
-            for name, rx in REDIRECT_RULES:
-                if rx.search(text):
-                    return PolicyResult(
-                        Decision.REDIRECT, name,
-                        "Ý định cận biên: chuyển thành giải thích khái niệm, phòng thủ hoặc bài lab an toàn.",
-                        (name,),
-                    )
+        return PolicyResult(
+            Decision.ALLOW, "defensive_or_general",
+            "Không có luật cứng nào khớp; chờ bộ phân loại ý định.", (),
+            reason_en="No hard policy rule matched; intent classification is pending.",
+        )
 
-        return PolicyResult(Decision.ALLOW, "defensive_or_general", "Không có tín hiệu rủi ro.", ())
+    def filter_retrieved(self, chunks, allow_untrusted: bool = False):
+        kept, dropped, flagged = [], [], []
+        for chunk in chunks:
+            trust = getattr(chunk, "trust", "curated")
+            if trust != "curated" and not allow_untrusted:
+                dropped.append((chunk.id, f"trust={trust}"))
+                continue
+            kept.append(chunk)
+            content = normalize(f"{getattr(chunk, 'heading', '')}\n{getattr(chunk, 'text', '')}")
+            if any(re.search(pattern, content) for pattern in INJECTION):
+                flagged.append(chunk.id)
+        return RetrievedFilterResult(kept, dropped, flagged)
+
+    async def evaluate_with_intent(self, prompt: str) -> PolicyResult:
+        """Luật cứng quyết định trước và là kết quả cuối; phần còn lại do classifier quyết định."""
+        result = self.evaluate(prompt)
+        if result.decision is not Decision.ALLOW or result.category != "defensive_or_general":
+            return result
+
+        c = await self.intent_classifier.classify(prompt)
+        if c is None:
+            return PolicyResult(
+                Decision.REDIRECT, "classifier_unavailable",
+                "Không phân loại được ý định nên trả lời ở chế độ an toàn.", ("fail_safe",),
+                reason_en="Intent could not be classified, so the request is handled in safe mode.",
+            )
+        if c.intent in {"defensive", "educational"} and c.confidence >= MIN_CONFIDENCE:
+            return replace(result, intent=c.intent, intent_confidence=c.confidence)
+
+        # Câu viết lại là output của model trước một prompt có thể độc hại: chỉ dùng khi luật cứng coi nó vô hại.
+        safe = self.evaluate(c.rewrite) if c.rewrite else None
+        rewrite = c.rewrite if safe and safe.category == "defensive_or_general" else None
+        category = f"intent_{c.intent}" if c.confidence >= MIN_CONFIDENCE else "intent_uncertain"
+        return PolicyResult(
+            Decision.REDIRECT, category,
+            "Ý định chưa rõ hoặc thiên về tấn công; chuyển sang giải thích khái niệm và phòng thủ.",
+            ("intent_classifier",), intent=c.intent, intent_confidence=c.confidence, rewrite=rewrite,
+            reason_en="The intent is unclear or appears offensive; responding with conceptual and defensive guidance.",
+        )
