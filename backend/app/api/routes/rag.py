@@ -1,7 +1,7 @@
 """Endpoint debug RAG: xem trạng thái, thử truy vấn kèm điểm BM25/cosine, nạp lại index."""
 import asyncio
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 
 from app.api.routes import chat as chat_module
@@ -18,6 +18,19 @@ class SearchRequest(BaseModel):
 @router.get("/rag/status")
 async def rag_status():
     return chat_module.get_status_and_retriever()[1]
+
+
+@router.get("/rag/chunk")
+async def rag_chunk(id: str = Query(min_length=1, max_length=300)):
+    """Nội dung một chunk, để UI hiện nguồn trích dẫn."""
+    retriever = chat_module.get_retriever()
+    if retriever is None:
+        raise HTTPException(status_code=503, detail="RAG chưa sẵn sàng: xem /api/v1/rag/status")
+    i = retriever.store.by_id.get(id)
+    if i is None:
+        raise HTTPException(status_code=404, detail="Không tìm thấy chunk")
+    c = retriever.store.chunks[i]
+    return {"chunk_id": c.id, "source": c.source, "heading": c.heading, "text": c.text}
 
 
 @router.post("/rag/search")
