@@ -86,6 +86,18 @@ curl -X POST http://localhost:8000/api/v1/chat \
   -d '{"prompt":"OWASP khuyến nghị cách nào để phòng SQL injection?"}'
 ```
 
+## Giao diện web (React)
+
+```bash
+cd frontend
+npm install
+npm run dev      # http://localhost:5173, proxy /api tới http://localhost:8000
+npm test         # Vitest
+npm run build    # ra frontend/dist
+```
+
+Đăng nhập bằng một khóa trong `API_KEYS` (lưu trong sessionStorage của tab, tắt tab là mất). Nếu chạy frontend ở origin khác, đặt `FRONTEND_ORIGINS` của backend và `VITE_API_BASE` của frontend (xem `frontend/.env.example`). Giao diện không tải font/CDN nên chạy được offline. Lệnh công cụ chỉ chạy sau khi bấm Duyệt trên thẻ đề xuất.
+
 ## Detection
 
 Các lệnh dưới đây chạy từ `backend/`. Dùng CSV có header và nhãn; loader UNSW-NB15 chấp nhận `label` hoặc `attack_cat`, loader CIC-IDS chấp nhận `Label`. Các định danh flow, IP và timestamp không được dùng làm feature.
