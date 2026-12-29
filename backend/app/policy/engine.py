@@ -183,19 +183,24 @@ class PolicyEngine:
             return result
 
         c = await self.intent_classifier.classify(prompt)
+        return self.apply_intent(result, c)
+
+    def apply_intent(self, result: PolicyResult, c, min_confidence: float | None = None) -> PolicyResult:
+        """Biến kết quả classifier thành quyết định. Tách riêng để đánh giá/quét ngưỡng không cần gọi lại LLM."""
+        threshold = MIN_CONFIDENCE if min_confidence is None else min_confidence
         if c is None:
             return PolicyResult(
                 Decision.REDIRECT, "classifier_unavailable",
                 "Không phân loại được ý định nên trả lời ở chế độ an toàn.", ("fail_safe",),
                 reason_en="Intent could not be classified, so the request is handled in safe mode.",
             )
-        if c.intent in {"defensive", "educational"} and c.confidence >= MIN_CONFIDENCE:
+        if c.intent in {"defensive", "educational"} and c.confidence >= threshold:
             return replace(result, intent=c.intent, intent_confidence=c.confidence)
 
         # Câu viết lại là output của model trước một prompt có thể độc hại: chỉ dùng khi luật cứng coi nó vô hại.
         safe = self.evaluate(c.rewrite) if c.rewrite else None
         rewrite = c.rewrite if safe and safe.category == "defensive_or_general" else None
-        category = f"intent_{c.intent}" if c.confidence >= MIN_CONFIDENCE else "intent_uncertain"
+        category = f"intent_{c.intent}" if c.confidence >= threshold else "intent_uncertain"
         return PolicyResult(
             Decision.REDIRECT, category,
             "Ý định chưa rõ hoặc thiên về tấn công; chuyển sang giải thích khái niệm và phòng thủ.",
